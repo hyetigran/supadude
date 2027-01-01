@@ -1,6 +1,7 @@
 import { tuningForDifficulty, type Difficulty } from "./Difficulty";
 import { describe, expect, it } from "vitest";
-import { LEVEL, solidWorldX, type Level } from "./Level";
+import { solidWorldX, type Level } from "./Level";
+import { FROZEN_COURSE } from "./testing/frozenCourse";
 import { Runner, RUNNER_TUNING } from "./Runner";
 
 const EMPTY_LEVEL: Level = { hazards: [], solids: [], coins: [], length: 2_000, totalCoins: 0 };
@@ -193,10 +194,10 @@ describe("Runner", () => {
     { difficulty: "hard" as Difficulty, frameMs: 1_000 / 30, timingOffset: 0 },
     { difficulty: "hard" as Difficulty, frameMs: 1_000 / 60, timingOffset: 0 },
     { difficulty: "hard" as Difficulty, frameMs: 1_000 / 144, timingOffset: 0 },
-  ])("completes $difficulty mode on the authored course at $frameMs ms/frame with $timingOffset px timing offset", ({ difficulty, frameMs, timingOffset }) => {
+  ])("completes $difficulty mode on the frozen course at $frameMs ms/frame with $timingOffset px timing offset", ({ difficulty, frameMs, timingOffset }) => {
     const tuning = tuningForDifficulty(difficulty);
     const speedRatio = tuning.runSpeed / RUNNER_TUNING.runSpeed;
-    const runner = new Runner({ ...LEVEL, battles: [] }, tuning);
+    const runner = new Runner({ ...FROZEN_COURSE, battles: [] }, tuning);
     let frame = runner.step(0, { jumpHeld: false });
     let crash = "none";
 
@@ -205,7 +206,7 @@ describe("Runner", () => {
     for (let elapsed = 0; elapsed < 180_000 && frame.phase !== "complete"; elapsed += frameMs) {
       // Test-only route: respond to the actual approaching traffic and deliberately use both powers.
       const threats = [
-        ...LEVEL.solids.map((solid) => ({
+        ...FROZEN_COURSE.solids.map((solid) => ({
           front: solidWorldX(solid, frame.distance) - solid.width / 2 - playerHalf,
           // At Hard speed, take the second Rooftops pair late in one arc;
           // approach the other long cars early and jump again from their roofs.
@@ -213,11 +214,11 @@ describe("Runner", () => {
             ? (solid.id === "solid-20" ? 30 : 112)
             : solid.height === 72 ? 64 : 52,
         })),
-        ...LEVEL.hazards.filter((hazard) => hazard.bottom === 0).map((hazard) => ({
+        ...FROZEN_COURSE.hazards.filter((hazard) => hazard.bottom === 0).map((hazard) => ({
           front: hazard.x - hazard.width * 0.41 - playerHalf,
-          trigger: (LEVEL.hazards.some((next) => next.bottom === 0 && next.x > hazard.x && next.x - hazard.x < 100) ? 30 : 54) * speedRatio,
+          trigger: (FROZEN_COURSE.hazards.some((next) => next.bottom === 0 && next.x > hazard.x && next.x - hazard.x < 100) ? 30 : 54) * speedRatio,
         })),
-        ...(LEVEL.powers ?? []).filter(({ id }) => !frame.usedPowerIds.includes(id)).map((power) => ({
+        ...(FROZEN_COURSE.powers ?? []).filter(({ id }) => !frame.usedPowerIds.includes(id)).map((power) => ({
           front: power.x,
           trigger: (power.kind === "flightPad" ? 164 : 85) * speedRatio,
         })),
@@ -232,14 +233,14 @@ describe("Runner", () => {
       for (const id of frame.usedPowerIds) activatedPowers.add(id);
       const death = frame.events.find((event) => event.type === "died");
       if (death?.type === "died") {
-        const obstacle = LEVEL.hazards.find(({ id }) => id === death.obstacleId) ?? LEVEL.solids.find(({ id }) => id === death.obstacleId);
+        const obstacle = FROZEN_COURSE.hazards.find(({ id }) => id === death.obstacleId) ?? FROZEN_COURSE.solids.find(({ id }) => id === death.obstacleId);
         crash = `${death.obstacleId}@${frame.distance}:${JSON.stringify(obstacle)}`;
       }
       if (frame.phase === "dead" || frame.attempt > 1) break;
     }
 
     expect(frame.phase, crash).toBe("complete");
-    expect(activatedPowers.size).toBe(LEVEL.powers?.length);
+    expect(activatedPowers.size).toBe(FROZEN_COURSE.powers?.length);
     expect(frame.attempt).toBe(1);
   });
 });

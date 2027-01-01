@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVEL } from "./Level";
+import { FROZEN_COURSE } from "./testing/frozenCourse";
 import { coinPlacement, finishGatePlacement, hazardPlacements, trampolinePlacement, trashcanLidPlacement, SIDEWALK_DEPTH, VERGE_HEIGHT } from "./ObjectFit";
 import bushMeta from "../../assets/art/objects/bush.json";
 import treeMeta from "../../assets/art/objects/tree-overhead.json";
@@ -13,7 +13,7 @@ const close = (value: number) => expect.closeTo(value, 6);
 
 describe("gameplay object fit", () => {
   it("gives every hazard kind in the level its art", () => {
-    for (const hazard of LEVEL.hazards) expect(hazardPlacements(hazard).length, hazard.kind).toBeGreaterThan(0);
+    for (const hazard of FROZEN_COURSE.hazards) expect(hazardPlacements(hazard).length, hazard.kind).toBeGreaterThan(0);
   });
 
   it("stands one garden object per unit, as tall as the hazard and grounded on its baseline", () => {

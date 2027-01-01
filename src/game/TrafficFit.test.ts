@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TRAFFIC_META, fitTraffic, trafficColor, trafficModel, wheelRotation } from "./TrafficFit";
-import { LEVEL } from "./Level";
+import { FROZEN_COURSE } from "./testing/frozenCourse";
 
 describe("traffic sprite fit", () => {
   it("uses the car for low traffic and the van for tall traffic, coloured by power", () => {
@@ -11,7 +11,7 @@ describe("traffic sprite fit", () => {
   });
 
   it("gives every car and van in the level one standard size", () => {
-    const sizes = new Set(LEVEL.solids.map(({ width, height }) => `${width}x${height}`));
+    const sizes = new Set(FROZEN_COURSE.solids.map(({ width, height }) => `${width}x${height}`));
     expect([...sizes].sort()).toEqual(["128x72", "96x48"]);
   });
 

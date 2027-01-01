@@ -1,9 +1,7 @@
 import { VIEWPORT } from "./Viewport";
 import Phaser from "phaser";
 import type { CoinEvent } from "./Level";
-import { COIN_RADIUS, DEPTH_TRACK } from "./VisualScale";
-import { createObjectImage } from "./ObjectArt";
-import { coinPlacement } from "./ObjectFit";
+import { createCoinArt } from "./TrackArt";
 
 const VIEW_MARGIN = 80;
 
@@ -18,14 +16,14 @@ export class CollectibleField {
   private readonly collected = new Set<string>();
 
   constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly groundY: number,
+    scene: Phaser.Scene,
+    groundY: number,
     private readonly characterX: number,
     events: readonly CoinEvent[],
     private readonly reducedMotion = false,
   ) {
     for (const event of events) {
-      this.coins.set(event.id, { event, gameObject: this.createCoin(event) });
+      this.coins.set(event.id, { event, gameObject: createCoinArt(scene, groundY, event.altitude) });
     }
     this.render(0);
   }
@@ -48,12 +46,5 @@ export class CollectibleField {
 
   reset(): void {
     this.collected.clear();
-  }
-
-  private createCoin(event: CoinEvent): Phaser.GameObjects.Container {
-    const coin = createObjectImage(this.scene, coinPlacement(COIN_RADIUS));
-    return this.scene.add
-      .container(0, this.groundY - event.altitude, [coin])
-      .setDepth(DEPTH_TRACK + 0.5);
   }
 }

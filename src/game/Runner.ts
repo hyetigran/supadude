@@ -88,6 +88,13 @@ export interface RunnerFrame {
   events: readonly RunnerEvent[];
 }
 
+/** Where every Attempt begins when it is not at 0%. */
+export type RunnerStart =
+  /** In the middle of a Robber Battle, as if it had just been reached. */
+  | { battle: string }
+  /** Running at this distance, on the ground or on whatever car roof is there. */
+  | { x: number; surface?: "ground" | "roof" };
+
 const COLLISION_EPSILON = 0.01;
 
 /**
@@ -126,23 +133,35 @@ export class Runner {
   constructor(
     private readonly level: Level,
     private readonly tuning: RunnerTuning = RUNNER_TUNING,
-    private readonly practiceBattle?: 0.5 | 0.9,
-  ) { this.enterPracticeBattle(); }
+    /** Where to start, and where to return to on every retry. */
+    private readonly start?: RunnerStart,
+  ) { this.enterStart(); }
 
-  private enterPracticeBattle(): void {
-    if (!this.practiceBattle) return;
-    const encounter = this.level.battles?.find(({ x }) => Math.abs(x / this.level.length - this.practiceBattle!) < 0.001);
-    if (!encounter) return;
-    for (const previous of this.level.battles ?? []) {
-      if (previous.x < encounter.x) this.completedBattleIds.add(previous.id);
+  private enterStart(): void {
+    if (!this.start) return;
+    if ("x" in this.start) {
+      this.startAt(this.start.x);
+      if (this.start.surface === "roof") this.altitude = this.supportHeightAt(this.distance, Infinity);
+      return;
     }
-    this.distance = encounter.x;
+    const { battle } = this.start;
+    const encounter = this.level.battles?.find(({ id }) => id === battle);
+    if (!encounter) return;
+    this.startAt(encounter.x);
     // Practice skips the approach; resume above any course geometry at this location.
     this.altitude = FLIGHT_CEILING;
     this.grounded = false;
     this.battle = new RobberBattle(encounter.robberCount, encounter.difficulty);
     this.battleId = encounter.id;
-    this.battleProgress = this.practiceBattle;
+    this.battleProgress = encounter.x / this.level.length;
+  }
+
+  /** Battles already passed count as won. */
+  private startAt(x: number): void {
+    for (const battle of this.level.battles ?? []) {
+      if (battle.x < x) this.completedBattleIds.add(battle.id);
+    }
+    this.distance = this.stepStartDistance = x;
   }
 
   step(deltaMs: number, input: RunnerInput): RunnerFrame {
@@ -471,7 +490,7 @@ export class Runner {
     this.battleId = null;
     this.battleExitMs = 0;
     this.completedBattleIds.clear();
-    this.enterPracticeBattle();
+    this.enterStart();
     events.push({ type: "restarted" });
   }
 

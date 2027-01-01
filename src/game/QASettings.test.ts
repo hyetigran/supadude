@@ -1,54 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { defaultQASettings, qaLevel, qaTuning } from "./QASettings";
-import { Runner } from "./Runner";
-import { LEVEL } from "./Level";
+import { defaultQASettings, forNewLevel, qaLevel, qaTuning } from "./QASettings";
+import { FROZEN_COURSE } from "./testing/frozenCourse";
 import { tuningForDifficulty } from "./Difficulty";
 
 describe("QA settings", () => {
   it("preserves the authored course and difficulty at defaults", () => {
-    expect(qaLevel(defaultQASettings())).toEqual(LEVEL);
+    expect(qaLevel(defaultQASettings(), FROZEN_COURSE)).toEqual(FROZEN_COURSE);
     expect(qaTuning(defaultQASettings(), "hard")).toEqual(tuningForDifficulty("hard"));
   });
-  it("configures robber counts and preserves the two progress milestones", () => {
-    const level = qaLevel({ ...defaultQASettings(), robberCount50: 4, robberCount90: 7, frequency: 2 });
-    expect(level.battles?.map(({ x, robberCount }) => [x / level.length, robberCount])).toEqual([[0.5, 4], [0.9, 7]]);
-    expect(qaLevel({ ...defaultQASettings(), robbers: false }).battles).toEqual([]);
+  it("replaces only the chosen battle's robber count and keeps positions in proportion", () => {
+    const level = qaLevel({ ...defaultQASettings(), robberCounts: { "battle-1": 7 }, frequency: 2 }, FROZEN_COURSE);
+    expect(level.battles?.map(({ x, robberCount }) => [x / level.length, robberCount])).toEqual([[0.5, 2], [0.9, 7]]);
+    expect(qaLevel({ ...defaultQASettings(), robberCounts: { "battle-0": 99 } }, FROZEN_COURSE).battles?.[0].robberCount).toBe(50);
+    expect(qaLevel({ ...defaultQASettings(), robbers: false }, FROZEN_COURSE).battles).toEqual([]);
   });
-  it("uses three robbers in default 90% practice and respects the QA cap", () => {
-    const defaults = qaLevel(defaultQASettings());
-    expect(new Runner(defaults, undefined, 0.5).step(0, { jumpHeld: false }).battle?.robbers).toHaveLength(2);
-    expect(new Runner(defaults, undefined, 0.9).step(0, { jumpHeld: false }).battle?.robbers).toHaveLength(3);
-    expect(qaLevel({ ...defaultQASettings(), robberCount50: 50, robberCount90: 50 }).battles?.map(({ robberCount }) => robberCount)).toEqual([50, 50]);
+  it("drops robber counts but keeps other settings when the Level changes", () => {
+    const settings = { ...defaultQASettings(), speed: 0.5, robberCounts: { "battle-1": 7 } };
+    expect(forNewLevel(settings)).toEqual({ ...settings, robberCounts: {} });
   });
-  it.each([[1, 50], [50, 1]])("uses independent counts %i and %i in practice", (robberCount50, robberCount90) => {
-    const level = qaLevel({ ...defaultQASettings(), robberCount50, robberCount90 });
-    expect(new Runner(level, undefined, 0.5).step(0, { jumpHeld: false }).battle?.robbers).toHaveLength(robberCount50);
-    expect(new Runner(level, undefined, 0.9).step(0, { jumpHeld: false }).battle?.robbers).toHaveLength(robberCount90);
-  });
-  it("applies Easy to both practice shortcuts and restores Medium by default", () => {
-    expect(defaultQASettings().bossDifficulty).toBe("medium");
-    const level = qaLevel({ ...defaultQASettings(), bossDifficulty: "easy" });
-    expect(level.battles?.every(({ difficulty }) => difficulty === "easy")).toBe(true);
-    for (const progress of [0.5, 0.9] as const) {
-      expect(new Runner(level, undefined, progress).step(0, { jumpHeld: false }).battle?.difficulty).toBe("easy");
-    }
+  it("keeps each battle's own difficulty unless one is chosen", () => {
+    const source = { ...FROZEN_COURSE, battles: [
+      { id: "a", x: 1000, robberCount: 1, difficulty: "easy" as const }, { id: "b", x: 2000, robberCount: 1, difficulty: "medium" as const },
+    ] };
+    const difficulties = (bossDifficulty: "authored" | "easy" | "medium") =>
+      qaLevel({ ...defaultQASettings(), bossDifficulty }, source).battles?.map(({ difficulty }) => difficulty);
+    expect(difficulties("authored")).toEqual(["easy", "medium"]);
+    expect(difficulties("easy")).toEqual(["easy", "easy"]);
+    expect(difficulties("medium")).toEqual(["medium", "medium"]);
   });
 
   it("filters obstacle types and power objects without mutating the authored course", () => {
-    const level = qaLevel({ ...defaultQASettings(), hazards: ["fireHydrant"], cars: false, flightPads: false, jumpOrbs: false });
+    const level = qaLevel({ ...defaultQASettings(), hazards: ["fireHydrant"], cars: false, flightPads: false, jumpOrbs: false }, FROZEN_COURSE);
     expect(level.hazards.length).toBeGreaterThan(0);
     expect(level.hazards.every(({ kind }) => kind === "fireHydrant")).toBe(true);
     expect(level.solids).toEqual([]);
     expect(level.powers).toEqual([]);
-    expect(LEVEL.solids.length).toBeGreaterThan(0);
+    expect(FROZEN_COURSE.solids.length).toBeGreaterThan(0);
   });
   it("scales all course positions together for reproducible frequency changes", () => {
-    const level = qaLevel({ ...defaultQASettings(), frequency: 2 });
-    expect(level.length).toBe(LEVEL.length / 2);
-    expect(level.hazards[0].x).toBe(LEVEL.hazards[0].x / 2);
-    expect(level.solids[0].x).toBe(LEVEL.solids[0].x / 2);
-    expect(level.coins[0].x).toBe(LEVEL.coins[0].x / 2);
-    expect(level.powers?.[0].x).toBe(LEVEL.powers![0].x / 2);
+    const level = qaLevel({ ...defaultQASettings(), frequency: 2 }, FROZEN_COURSE);
+    expect(level.length).toBe(FROZEN_COURSE.length / 2);
+    expect(level.hazards[0].x).toBe(FROZEN_COURSE.hazards[0].x / 2);
+    expect(level.solids[0].x).toBe(FROZEN_COURSE.solids[0].x / 2);
+    expect(level.coins[0].x).toBe(FROZEN_COURSE.coins[0].x / 2);
+    expect(level.powers?.[0].x).toBe(FROZEN_COURSE.powers![0].x / 2);
   });
   it("adjusts jump height independently of gravity and multiplies difficulty speed", () => {
     const base = tuningForDifficulty("hard");

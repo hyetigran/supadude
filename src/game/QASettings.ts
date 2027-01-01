@@ -1,5 +1,5 @@
 import { MAX_ROBBERS, type BossDifficulty } from "./RobberBattle";
-import { LEVEL, type HazardKind, type Level } from "./Level";
+import type { HazardKind, Level } from "./Level";
 import { tuningForDifficulty, type Difficulty } from "./Difficulty";
 
 export const OBSTACLE_OPTIONS = [
@@ -9,10 +9,11 @@ export const OBSTACLE_OPTIONS = [
 ] as const;
 
 export interface QASettings {
-  bossDifficulty: BossDifficulty;
+  /** "authored" keeps the difficulty stored on each battle. */
+  bossDifficulty: "authored" | BossDifficulty;
   robbers: boolean;
-  robberCount50: number;
-  robberCount90: number;
+  /** Robber counts that replace the authored ones, by battle id. */
+  robberCounts: Readonly<Record<string, number>>;
   speed: number;
   jumpHeight: number;
   gravity: number;
@@ -24,8 +25,13 @@ export interface QASettings {
 }
 
 export function defaultQASettings(): QASettings {
-  return { bossDifficulty: "medium", robbers: true, robberCount50: 2, robberCount90: 3, speed: 1, jumpHeight: 1, gravity: 1, frequency: 1,
+  return { bossDifficulty: "authored", robbers: true, robberCounts: {}, speed: 1, jumpHeight: 1, gravity: 1, frequency: 1,
     hazards: OBSTACLE_OPTIONS.map(([kind]) => kind), cars: true, flightPads: true, jumpOrbs: true };
+}
+
+/** Robber counts belong to one Level's battles; every other setting carries over to the next Level. */
+export function forNewLevel(settings: QASettings): QASettings {
+  return { ...settings, robberCounts: {} };
 }
 
 export function qaTuning(settings: QASettings, difficulty: Difficulty) {
@@ -34,9 +40,9 @@ export function qaTuning(settings: QASettings, difficulty: Difficulty) {
     jumpVelocity: base.jumpVelocity * Math.sqrt(settings.jumpHeight * settings.gravity) };
 }
 
-export function qaLevel(settings: QASettings, source: Level = LEVEL): Level {
+export function qaLevel(settings: QASettings, source: Level): Level {
   const position = <T extends { x: number }>(item: T): T => ({ ...item, x: item.x / settings.frequency });
-  return { ...source, battles: settings.robbers ? source.battles?.map((battle) => ({ ...position(battle), robberCount: Math.min(MAX_ROBBERS, battle.x >= source.length * 0.9 ? settings.robberCount90 : settings.robberCount50), difficulty: settings.bossDifficulty })) : [], length: source.length / settings.frequency,
+  return { ...source, battles: settings.robbers ? source.battles?.map((battle) => ({ ...position(battle), robberCount: Math.min(MAX_ROBBERS, settings.robberCounts[battle.id] ?? battle.robberCount), difficulty: settings.bossDifficulty === "authored" ? battle.difficulty : settings.bossDifficulty })) : [], length: source.length / settings.frequency,
     hazards: source.hazards.filter(({ kind }) => settings.hazards.includes(kind)).map(position),
     solids: settings.cars ? source.solids.map(position) : [],
     coins: source.coins.map(position),

@@ -5,6 +5,7 @@ import fenceMeta from "../../assets/art/scenery/fence.json";
 import treeMeta from "../../assets/art/scenery/tree.json";
 import mailboxMeta from "../../assets/art/scenery/mailbox.json";
 import cloudMeta from "../../assets/art/scenery/cloud.json";
+import type { Theme } from "./Themes";
 
 /** Decorative backdrop only: nothing here takes part in collision. */
 export type SceneryName = "house-cream" | "house-peach" | "house-blue" | "fence" | "tree" | "mailbox" | "cloud";
@@ -39,14 +40,8 @@ const FENCE_HEIGHT = 32;
 const MAILBOX_HEIGHT = 38;
 const CLOUD_WIDTH = 120;
 
-/** Left-to-right street order with the gap (world px) left before each item; the last gap closes the loop. */
-const STREET: readonly (readonly [SceneryName, number])[] = [
-  ["house-cream", 24], ["mailbox", 10], ["tree", 14], ["house-peach", 18], ["fence", 14],
-  ["house-blue", 18], ["tree", 22],
-];
+/** Gap after the last item, where the street loops. */
 const END_GAP = 24;
-/** Cloud left edge (world px) and opaque top relative to the ground line. */
-const CLOUDS: readonly (readonly [number, number])[] = [[60, -300], [470, -270], [880, -310]];
 /** The sky repeats on its own, wider loop so cloud spacing never lines up with the houses. */
 const CLOUD_STRIP_WIDTH = 1220;
 
@@ -72,10 +67,10 @@ export interface SceneryStrip {
 }
 
 /** One repeating street: every standing item's measured ground point sits on y = 0. */
-export function streetStrip(): SceneryStrip {
+export function streetStrip(street: Theme["street"]): SceneryStrip {
   const placements: SceneryPlacement[] = [];
   let x = 0;
-  for (const [name, gap] of STREET) {
+  for (const [name, gap] of street) {
     const meta = META[name];
     const scale = scaleFor(name);
     x += gap;
@@ -86,10 +81,10 @@ export function streetStrip(): SceneryStrip {
 }
 
 /** The sky's clouds, placed relative to the same ground line as the street so they clear every rooftop. */
-export function cloudStrip(): SceneryStrip {
+export function cloudStrip(clouds: Theme["clouds"]): SceneryStrip {
   const placements: SceneryPlacement[] = [];
   const cloudScale = scaleFor("cloud");
-  for (const [left, top] of CLOUDS) {
+  for (const [left, top] of clouds) {
     placements.push({
       name: "cloud", scale: cloudScale,
       left: left - cloudMeta.opaqueBounds.left * cloudScale, top: top - cloudMeta.opaqueBounds.top * cloudScale,

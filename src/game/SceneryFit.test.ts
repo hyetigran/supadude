@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cloudStrip, streetStrip } from "./SceneryFit";
+import { LEVEL_THEMES } from "./LevelFile";
+import { THEMES } from "./Themes";
 import { VIEWPORT } from "./Viewport";
 import houseCreamMeta from "../../assets/art/scenery/house-cream.json";
 import housePeachMeta from "../../assets/art/scenery/house-peach.json";
@@ -19,13 +21,12 @@ const opaque = (p: ReturnType<typeof streetStrip>["placements"][number]) => {
   return { left: p.left + b.left * p.scale, right: p.left + b.right * p.scale, top: p.top + b.top * p.scale, bottom: p.top + b.bottom * p.scale };
 };
 
-describe("scenery strip", () => {
-  const strip = streetStrip();
+describe.each(LEVEL_THEMES)("%s scenery strip", (theme) => {
+  const strip = streetStrip(THEMES[theme].street);
   const standing = strip.placements;
-  const clouds = cloudStrip();
+  const clouds = cloudStrip(THEMES[theme].clouds);
 
-  it("uses every asset across the street and sky, each repeating wider than the viewport", () => {
-    expect(new Set([...standing, ...clouds.placements].map((p) => p.name))).toEqual(new Set(Object.keys(META)));
+  it("keeps clouds in the sky and houses on the street, each repeating wider than the viewport", () => {
     expect(standing.some((p) => p.name === "cloud")).toBe(false);
     expect(clouds.placements.every((p) => p.name === "cloud")).toBe(true);
     expect(strip.width).toBeGreaterThan(VIEWPORT.width);
@@ -56,4 +57,9 @@ describe("scenery strip", () => {
       expect(cloud.right).toBeLessThanOrEqual(clouds.width);
     }
   });
+});
+
+it("uses every scenery asset in the day theme", () => {
+  const { street, clouds } = THEMES.day;
+  expect(new Set([...streetStrip(street).placements, ...cloudStrip(clouds).placements].map((p) => p.name))).toEqual(new Set(Object.keys(META)));
 });

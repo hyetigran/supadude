@@ -17,11 +17,11 @@ Click QA from the main menu, active play, or Pause. Each entry must be checked s
 
 Preconditions: a fresh tab with the visible SUPA DUDE menu and default settings.
 
-- Open QA by clicking its visible canvas button. Run `await tab.getAXState()`. Require QA gameplay settings, counts 2 and 3, and Medium (default).
+- Open QA by clicking its visible canvas button. Run `await tab.getAXState()`. Require QA gameplay settings, counts 2 and 3, and As authored (default).
 - Set the current Robbers at 50% slider with `await tab.setValue(index, "4")`. Capture AX and require 4 while Robbers at 90% remains 3.
 - Click Apply & restart using its current AX index. Capture the running game. Reopen QA and require counts 4 and 3. This second view proves the settings were applied.
 - Change the first count to 5. Click Cancel. Reopen QA and require 4 and 3, proving the draft was discarded.
-- Click Reset defaults. Require counts 2 and 3, all gameplay multipliers 1, and Medium (default). Click Cancel, reopen QA, and require 4 and 3. Reset alone must not apply defaults.
+- Click Reset defaults. Require counts 2 and 3, all gameplay multipliers 1, and As authored (default). Click Cancel, reopen QA, and require 4 and 3. Reset alone must not apply defaults.
 - Click Reset defaults again, then Apply & restart. Reopen QA and require counts 2 and 3. Apply a count of 4 again, reload with `await tab.reload()`, and reopen QA. Require 2 and 3 after reload.
 - Repeat opening and cancellation from active play and Pause. Cancel must return to the same prior screen. Save screenshots and AX at each assertion.
 
