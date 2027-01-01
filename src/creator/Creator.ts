@@ -4,9 +4,10 @@ import { VIEWPORT } from "../game/Viewport";
 import { CreatorDocument } from "./CreatorDocument";
 import { addParts, changeParts, moveParts, nextId, removeParts, snapTo, withFinish } from "./edits";
 import { finishX, newPart, type PartKind } from "./parts";
-import { ApiError, fetchLevels, saveDraft } from "./api";
+import { ApiError, fetchLevels, publishLevel, saveDraft } from "./api";
 import { ask } from "./dom";
 import { sameFile, savedFile } from "./levels";
+import { gameplayFingerprint, missingRuns, runsIn, withRuns, type QualifyingRun } from "./qualifying";
 import { clearWork, writeWork } from "./storage";
 
 export type Tool = "select" | "play" | "jump" | PartKind;
@@ -34,13 +35,30 @@ export class Creator {
   private readonly listeners = new Set<() => void>();
 
   private saving = false;
+  private runs: readonly QualifyingRun[];
 
   /** `base` is what is saved on disk, and the stamp that proves it has not changed since. */
-  constructor(readonly id: string, file: LevelFile, private base: { file: LevelFile; stamp: string }) {
-    this.doc = new CreatorDocument(file);
+  constructor(readonly id: string, file: LevelFile, private base: { file: LevelFile; stamp: string; published: LevelFile | null }, runs: readonly QualifyingRun[] = []) {
+    const { qualifyingRuns: _runs, ...level } = file;
+    this.doc = new CreatorDocument(level);
+    this.runs = [...runsIn(file), ...runs];
   }
 
-  get unsaved(): boolean { return !sameFile(this.file, this.base.file); }
+  /** What Save writes: the Level with the Qualifying Runs that still count for it. */
+  get draft(): LevelFile { return withRuns(this.file, this.runs, this.base.published); }
+  get missing(): Difficulty[] { return missingRuns(this.draft, this.base.published); }
+  /** Whether players already have exactly this. */
+  get isPublished(): boolean { return sameFile(this.draft, this.base.published); }
+
+  recordRun(file: LevelFile, difficulty: Difficulty): void {
+    const fingerprint = gameplayFingerprint(file);
+    if (!this.runs.some((run) => run.difficulty === difficulty && run.fingerprint === fingerprint)) this.runs = [...this.runs, { difficulty, fingerprint }];
+    this.keep();
+    this.message ||= `Beaten on ${difficulty === "normal" ? "Normal" : "Hard"}`;
+    this.notify();
+  }
+
+  get unsaved(): boolean { return !sameFile(this.draft, this.base.file); }
 
   get file(): LevelFile { return this.doc.file; }
   get selectedParts(): Part[] { return this.file.parts.filter(({ id }) => this.selection.has(id)); }
@@ -127,18 +145,27 @@ export class Creator {
 
   /** Writes the Draft file. Returns whether the Level on disk now matches the one on screen. */
   async save(): Promise<boolean> {
-    if (this.saving) return false;
     if (!this.unsaved) { this.set({ message: "Already saved" }); return true; }
+    return this.write(saveDraft, "Saved");
+  }
+
+  /** Makes the Level on screen the one players get. */
+  async publish(): Promise<boolean> {
+    if (this.missing.length > 0 || this.isPublished) return false;
+    return this.write(publishLevel, "Published");
+  }
+
+  private async write(send: typeof saveDraft, success: string): Promise<boolean> {
+    if (this.saving) return false;
     this.saving = true;
-    const { file } = this;
     try {
-      const level = await saveDraft(this.id, file, this.base.stamp);
-      this.base = { file: savedFile(level)!, stamp: level.stamp };
+      const level = await send(this.id, this.draft, this.base.stamp);
+      this.base = { file: savedFile(level)!, stamp: level.stamp, published: level.published };
       if (this.unsaved) this.keep(); else clearWork(this.id);
-      this.message = "Saved";
+      this.message = success;
       return !this.unsaved;
     } catch (error) {
-      this.message = `Not saved: ${(error as Error).message}`;
+      this.message = `Not ${success.toLowerCase()}: ${(error as Error).message}`;
       if (error instanceof ApiError && error.status === 409) await this.resolveConflict();
       return false;
     } finally {
@@ -156,9 +183,11 @@ export class Creator {
       choices: [{ id: "mine", label: "Keep my version", className: "primary" }, ...(saved ? [{ id: "saved", label: "Use the saved file", className: "danger" }] : [])],
     });
     if (!answer) return;
-    this.base = { file: saved ?? this.base.file, stamp: level?.stamp ?? "new" };
+    this.base = { file: saved ?? this.base.file, stamp: level?.stamp ?? "new", published: level?.published ?? null };
     if (answer.choice === "saved" && saved) {
-      this.edit(() => saved, new Set());
+      const { qualifyingRuns: _runs, ...file } = saved;
+      this.runs = [...this.runs, ...runsIn(saved)];
+      this.edit(() => file, new Set());
       clearWork(this.id);
       this.message = "Loaded the saved file. Undo brings your version back.";
     } else {
@@ -175,7 +204,7 @@ export class Creator {
   }
 
   private keep(): void {
-    this.message = writeWork(this.id, { file: this.file, baseStamp: this.base.stamp }) ? "" : "This browser is out of storage, so your work is not being kept.";
+    this.message = writeWork(this.id, { file: this.draft, baseStamp: this.base.stamp, runs: this.runs }) ? "" : "This browser is out of storage, so your work is not being kept.";
   }
 
   private notify(): void { for (const listener of [...this.listeners]) listener(); }

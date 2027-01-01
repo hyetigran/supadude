@@ -1,5 +1,7 @@
 import { parseLevelFile, type LevelFile } from "../game/LevelFile";
 
+import type { QualifyingRun } from "./qualifying";
+
 const KEY = "supadude.creator.work.";
 /** Read by the game at startup, so a page reload returns to the Level Creator. */
 const OPEN_KEY = "supadude.creator.open";
@@ -9,6 +11,8 @@ export interface Work {
   file: LevelFile;
   /** The saved file this work started from. */
   baseStamp: string;
+  /** Every full Attempt completed, including on gameplay that has since been edited away. */
+  runs?: readonly QualifyingRun[];
 }
 
 export function readWork(id: string): Work | undefined {

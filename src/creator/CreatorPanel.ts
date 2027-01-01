@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { BOSS_DIFFICULTIES, CAR_POWERS, LEVEL_THEMES, UNITS, type Part } from "../game/LevelFile";
+import type { Difficulty } from "../game/Difficulty";
 import { MAX_ROBBERS } from "../game/RobberBattle";
 import { THEMES } from "../game/Themes";
 import { VIEWPORT } from "../game/Viewport";
@@ -34,7 +35,7 @@ export class CreatorPanel {
   private readonly resize: ResizeObserver;
   private readonly stop: () => void;
 
-  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void; showLevels: () => void; playFrom: (x: number) => void }) {
+  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void; showLevels: () => void; playFrom: (x: number) => void; playFull: (difficulty: Difficulty) => void; publish: () => Promise<void> }) {
     document.body.classList.add("creating");
     document.body.append(this.root);
     const host = document.getElementById("game")!;
@@ -198,8 +199,24 @@ export class CreatorPanel {
       h("h3", {}, "Finish line"),
       h("p", {}, file.finishX === undefined ? "Automatic: 360 px after the last Part. Drag the gate to move it further out." : `Set by hand at ${finish} px.`),
       this.button("Use automatic finish", () => creator.edit((current) => withFinish(current, undefined)), { disabled: file.finishX === undefined }),
+      ...this.publishSettings(),
       h("h3", {}, "Getting around"),
       h("p", {}, "Scroll to move along the street. Hold Cmd or Ctrl while scrolling to zoom. Hold Space and drag to pan. Arrow keys move the selected Part."),
+    ];
+  }
+
+  private publishSettings(): HTMLElement[] {
+    const { creator } = this;
+    const { missing, isPublished } = creator;
+    const names: Record<Difficulty, string> = { normal: "Normal", hard: "Hard" };
+    return [
+      h("h3", {}, "Publish"),
+      h("p", {}, isPublished ? "Players have this version."
+        : missing.length > 0 ? `To publish, play the whole Level from 0% and beat it on ${missing.map((difficulty) => names[difficulty]).join(" and ")}. Changing a Part or the finish means beating it again.`
+        : "Ready to publish. Players get this version the next time the game is built."),
+      ...(["normal", "hard"] as const).map((difficulty) => this.button(`${isPublished || !missing.includes(difficulty) ? "✓ " : ""}Play all on ${names[difficulty]}`,
+        () => this.actions.playFull(difficulty), { name: `full-${difficulty}` })),
+      this.button("Publish", () => void this.actions.publish(), { className: "primary", disabled: isPublished || missing.length > 0 }),
     ];
   }
 

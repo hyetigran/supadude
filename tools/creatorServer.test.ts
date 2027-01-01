@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCreatorHandler, isSameOrigin } from "./creatorServer";
+import type { LevelFile } from "../src/game/LevelFile";
+import { gameplayFingerprint, withRuns } from "../src/creator/qualifying";
 import { LevelStore } from "./levelStore";
 
 const file = (name = "Test") => ({ formatVersion: 1, name, order: 1, theme: "day", parts: [{ id: "a", kind: "bush", x: 600, units: 1 }] });
@@ -56,6 +58,28 @@ describe("Level Creator server", () => {
     expect((await call("DELETE", "/levels/one/draft")).status).toBe(200);
     expect(await level("one")).toMatchObject({ draft: null, published: file("One") });
     expect((await call("DELETE", "/levels/one/draft")).status).toBe(404);
+  });
+
+  it("publishes a beaten Level, drops its runs and Draft, and leaves players' version alone until then", async () => {
+    const edited = { ...file("Edited"), parts: [{ id: "a", kind: "bush", x: 700, units: 1 }] } as LevelFile;
+    const draft = await call("PUT", "/levels/one/draft", { file: edited, baseStamp: (await level("one")).stamp });
+    const before = readFileSync(join(root, "one.json"), "utf8");
+    const refused = await call("PUT", "/levels/one/publish", { file: edited, baseStamp: draft.body.stamp });
+    expect(refused).toMatchObject({ status: 422, body: { error: "Edited still has to be beaten on normal and hard" } });
+    expect(readFileSync(join(root, "one.json"), "utf8")).toBe(before);
+
+    const fingerprint = gameplayFingerprint(edited);
+    const beaten = withRuns(edited, [{ difficulty: "normal", fingerprint }, { difficulty: "hard", fingerprint }], null);
+    expect((await call("PUT", "/levels/one/publish", { file: beaten, baseStamp: "old" })).status).toBe(409);
+    const published = await call("PUT", "/levels/one/publish", { file: beaten, baseStamp: draft.body.stamp });
+    expect(published).toMatchObject({ status: 200, body: { draft: null } });
+    expect(published.body.published).toEqual(edited);
+    expect(readdirSync(join(root, "drafts"))).toEqual([]);
+  });
+
+  it("publishes a rename of shipped gameplay without new runs", async () => {
+    const { stamp } = await level("one");
+    expect((await call("PUT", "/levels/one/publish", { file: file("New name"), baseStamp: stamp })).body.published.name).toBe("New name");
   });
 
   it("refuses requests from anywhere but its own page", async () => {

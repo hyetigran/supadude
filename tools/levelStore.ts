@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { missingRuns } from "../src/creator/qualifying";
 import { parseLevelFile, serializeLevelFile, type LevelFile } from "../src/game/LevelFile";
 
 /** A refused request, with the HTTP status that explains it. */
@@ -23,7 +24,8 @@ const hash = (text: string): string => createHash("sha1").update(text).digest("h
 
 /** Reads and writes Level files. Ids are checked before they become a path, so nothing outside `root` is reachable. */
 export class LevelStore {
-  constructor(private readonly root: string) {}
+  /** `beforePublish` hears about a Published file just before it is written. */
+  constructor(private readonly root: string, private readonly beforePublish: (path: string) => void = () => {}) {}
 
   list(): StoredLevel[] {
     const ids = (directory: string): string[] => existsSync(directory)
@@ -48,6 +50,20 @@ export class LevelStore {
     const file = this.check(id, data);
     this.checkStamp(id, baseStamp);
     this.write(this.draftPath(id), serializeLevelFile(file));
+    return this.read(id);
+  }
+
+  /** Replaces what players get, and removes the Draft that became it. */
+  publish(id: string, data: unknown, baseStamp: unknown): StoredLevel {
+    const file = this.check(id, data);
+    this.checkStamp(id, baseStamp);
+    const path = this.publishedPath(id);
+    const missing = missingRuns(file, this.read(id).published);
+    if (missing.length > 0) throw new StoreError(422, `${file.name} still has to be beaten on ${missing.join(" and ")}`);
+    const { qualifyingRuns: _runs, ...published } = file;
+    this.beforePublish(path);
+    this.write(path, serializeLevelFile(published));
+    if (existsSync(this.draftPath(id))) unlinkSync(this.draftPath(id));
     return this.read(id);
   }
 

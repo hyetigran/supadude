@@ -15,10 +15,13 @@ import { clearWork, readWork, rememberOpen, writeWork } from "./storage";
 export async function openCreator(game: Phaser.Game, levelId: string): Promise<void> {
   const scenes = game.scene;
   let panel: CreatorPanel | undefined;
+  let published = false;
   const close = (): void => {
     panel?.destroy();
     scenes.stop("CreatorScene");
     rememberOpen(null);
+    // The Published Levels were read when the page loaded, so a new one needs a fresh page.
+    if (published) { location.reload(); return; }
     scenes.start("GameScene", { screen: "menu" });
   };
 
@@ -31,17 +34,22 @@ export async function openCreator(game: Phaser.Game, levelId: string): Promise<v
       exit: close,
       showLevels: () => { new LevelList(creator.id, (next) => void open(next)); },
       playFrom,
+      playFull: (difficulty) => { creator.set({ difficulty }); play(creator); },
+      publish: async () => { if (await creator.publish()) published = true; },
     });
   };
 
   /** Plays the Level on screen, then comes back to the same Creator with its view, edits, and undo history. */
-  const play = (creator: Creator, startX: number): void => {
+  const play = (creator: Creator, startX?: number): void => {
     panel?.destroy();
     scenes.stop("CreatorScene");
-    const { name, order, theme } = creator.file;
+    const { file, difficulty } = creator;
+    const { name, order, theme } = file;
     const test: TestPlay = {
-      level: { id: creator.id, name, order, theme, file: creator.file, level: levelFromFile(creator.file) },
-      difficulty: creator.difficulty, startX, exitLabel: "LEVEL CREATOR", onExit: () => edit(creator),
+      level: { id: creator.id, name, order, theme, file, level: levelFromFile(file) },
+      difficulty, startX, exitLabel: "LEVEL CREATOR", onExit: () => edit(creator),
+      // Only an Attempt from 0% qualifies. Test play already ignores QA Settings.
+      onComplete: startX === undefined ? () => creator.recordRun(file, difficulty) : undefined,
     };
     scenes.start("GameScene", { screen: "play", test } satisfies GameSceneData);
   };
@@ -70,7 +78,7 @@ export async function openCreator(game: Phaser.Game, levelId: string): Promise<v
     if (opening.type === "saved" || !work) { clearWork(level.id); work = undefined; }
 
     panel?.destroy();
-    const creator = new Creator(level.id, work?.file ?? saved, { file: saved, stamp: level.stamp });
+    const creator = new Creator(level.id, work?.file ?? saved, { file: saved, stamp: level.stamp, published: level.published }, work?.runs);
     rememberOpen(level.id);
     edit(creator);
   };

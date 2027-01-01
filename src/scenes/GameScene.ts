@@ -67,6 +67,8 @@ export interface TestPlay {
   startX?: number;
   /** What leaving returns to, such as "LEVEL CREATOR". */
   exitLabel: string;
+  /** Called when an Attempt reaches 100%. */
+  onComplete?: () => void;
   onExit: () => void;
 }
 
@@ -582,6 +584,7 @@ export class GameScene extends Phaser.Scene {
   private completeLevel(): void {
     if (this.isComplete) return;
     this.isComplete = true;
+    this.test?.onComplete?.();
     this.qaButton?.setVisible(false);
     this.pauseButton?.setVisible(false);
     this.sfx.play("levelComplete");

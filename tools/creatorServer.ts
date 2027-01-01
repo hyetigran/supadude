@@ -27,7 +27,7 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   throw new StoreError(400, "The request was not valid JSON");
 }
 
-/** Handles `GET /levels` and `PUT` or `DELETE /levels/:id/draft`. */
+/** Handles `GET /levels` and `PUT` or `DELETE /levels/:id/draft`, and `PUT /levels/:id/publish`. */
 export function createCreatorHandler(store: LevelStore) {
   const route = async (request: IncomingMessage): Promise<unknown> => {
     const path = (request.url ?? "").split("?")[0];
@@ -37,9 +37,9 @@ export function createCreatorHandler(store: LevelStore) {
     if (rawId) {
       let id: string;
       try { id = decodeURIComponent(rawId); } catch { throw new StoreError(400, "That is not a valid Level id"); }
-      if (action === "draft" && request.method === "PUT") {
+      if (request.method === "PUT" && (action === "draft" || action === "publish")) {
         const { file, baseStamp } = await readBody(request);
-        return store.saveDraft(id, file, baseStamp);
+        return action === "draft" ? store.saveDraft(id, file, baseStamp) : store.publish(id, file, baseStamp);
       }
       if (action === "draft" && request.method === "DELETE") { store.deleteDraft(id); return {}; }
     }

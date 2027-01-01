@@ -26,3 +26,4 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const fetchLevels = (): Promise<StoredLevel[]> => call("GET", "/levels");
 export const saveDraft = (id: string, file: LevelFile, baseStamp: string): Promise<StoredLevel> => call("PUT", `/levels/${id}/draft`, { file, baseStamp });
 export const deleteDraft = (id: string): Promise<unknown> => call("DELETE", `/levels/${id}/draft`);
+export const publishLevel = (id: string, file: LevelFile, baseStamp: string): Promise<StoredLevel> => call("PUT", `/levels/${id}/publish`, { file, baseStamp });

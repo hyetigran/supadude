@@ -47,6 +47,8 @@ export interface LevelFile {
   theme: LevelTheme;
   /** Finish-line x. Left out, the finish follows the last Part. */
   finishX?: number;
+  /** Drafts only: fingerprints of the gameplay beaten on each Difficulty. */
+  qualifyingRuns?: { readonly normal?: string; readonly hard?: string };
   parts: readonly Part[];
 }
 
@@ -65,6 +67,11 @@ const wholeNumber = (min: number, max = Number.MAX_SAFE_INTEGER): Check => ({
 const TEXT: Check = { valid: isText, expected: "non-empty text" };
 const POSITION: Check = { valid: (value) => isNumber(value) && value > 0, expected: "a number above 0" };
 const ALTITUDE: Check = { valid: (value) => isNumber(value) && value >= 0, expected: "a number of at least 0" };
+
+const RUNS: Check = {
+  valid: (value) => isObject(value) && Object.entries(value).every(([key, field]) => ["normal", "hard"].includes(key) && isText(field)),
+  expected: "an object with text for normal and hard",
+};
 
 /** Settings each Part kind takes besides id, kind and x. */
 const PART_SETTINGS: Record<Part["kind"], Record<string, Check>> = {
@@ -126,7 +133,7 @@ export function parseLevelFile(data: unknown, source: string): LevelFile {
   };
   if (!isObject(data)) return fail(["it must contain one object"]);
 
-  const problems = checkFields("", data, { ...FILE_FIELDS, finishX: POSITION }, ["finishX"]);
+  const problems = checkFields("", data, { ...FILE_FIELDS, finishX: POSITION, qualifyingRuns: RUNS }, ["finishX", "qualifyingRuns"]);
   const ids = new Set<string>();
   for (const [index, part] of (Array.isArray(data.parts) ? data.parts : []).entries()) {
     if (!isObject(part)) { problems.push(`parts[${index}] must be an object`); continue; }
@@ -192,9 +199,9 @@ export function loadLevel(data: unknown, source: string): Level {
 
 /** One Part per line, in street order, so a saved Level reads well in a git diff. */
 export function serializeLevelFile(file: LevelFile): string {
-  const { parts, ...settings } = file;
+  const { formatVersion, name, order, theme, finishX, qualifyingRuns, parts } = file;
   const line = (value: object): string => `{ ${Object.entries(value).map(([key, field]) => `${JSON.stringify(key)}: ${JSON.stringify(field)}`).join(", ")} }`;
-  const head = Object.entries(settings).filter(([, field]) => field !== undefined)
+  const head = Object.entries({ formatVersion, name, order, theme, finishX, qualifyingRuns }).filter(([, field]) => field !== undefined)
     .map(([key, field]) => `  ${JSON.stringify(key)}: ${JSON.stringify(field)},\n`).join("");
   const rows = [...parts].sort((a, b) => a.x - b.x).map((part) => `    ${line(part)}`).join(",\n");
   return `{\n${head}  "parts": [${rows ? `\n${rows}\n  ` : ""}]\n}\n`;
