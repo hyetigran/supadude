@@ -6,6 +6,7 @@ import { InputManager } from "../game/InputManager";
 import { KeyboardAdapter } from "../game/KeyboardAdapter";
 import { type Level } from "../game/Level";
 import { defaultQASettings, qaLevel, qaTuning } from "../game/QASettings";
+import { LEVEL } from "../game/PublishedLevels";
 import { BattleField, preloadRobbers } from "../game/BattleField";
 import type { BattleFrame } from "../game/RobberBattle";
 import { QAPanel } from "./QAPanel";
@@ -138,7 +139,7 @@ export class GameScene extends Phaser.Scene {
     preloadRobbers(this);
   }
 
-  create(data: { autoStart?: boolean; practiceBattle?: 0.5 | 0.9 } = {}): void {
+  create(data: { autoStart?: boolean; practiceBattle?: string } = {}): void {
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
     this.qaOpen = false;
     this.level = qaLevel(this.qaSettings);
@@ -513,7 +514,7 @@ export class GameScene extends Phaser.Scene {
     return this.add.container(x, y, [background, left, right, hit]).setDepth(DEPTH_HUD + 2).setVisible(false);
   }
 
-  private beginPlay(difficulty: Difficulty, practiceBattle?: 0.5 | 0.9): void {
+  private beginPlay(difficulty: Difficulty, practiceBattle?: string): void {
     this.difficulty = difficulty;
     this.runner = new Runner(this.level, qaTuning(this.qaSettings, difficulty), practiceBattle);
     this.frame = this.runner.step(0, { jumpHeld: false });
@@ -545,7 +546,7 @@ export class GameScene extends Phaser.Scene {
     this.isPaused = true;
     this.playerInput.clearAll();
     this.pauseOverlay.destroy();
-    this.qaPanel.show(this.qaSettings, (settings, practiceBattle) => {
+    this.qaPanel.show(this.qaSettings, LEVEL.battles ?? [], LEVEL.length, (settings, practiceBattle) => {
       this.qaSettings = settings;
       this.qaOpen = false;
       this.scene.restart({ autoStart: true, practiceBattle });

@@ -126,12 +126,13 @@ export class Runner {
   constructor(
     private readonly level: Level,
     private readonly tuning: RunnerTuning = RUNNER_TUNING,
-    private readonly practiceBattle?: 0.5 | 0.9,
+    /** Id of the Robber Battle to start in, and to return to on every retry. */
+    private readonly practiceBattle?: string,
   ) { this.enterPracticeBattle(); }
 
   private enterPracticeBattle(): void {
     if (!this.practiceBattle) return;
-    const encounter = this.level.battles?.find(({ x }) => Math.abs(x / this.level.length - this.practiceBattle!) < 0.001);
+    const encounter = this.level.battles?.find(({ id }) => id === this.practiceBattle);
     if (!encounter) return;
     for (const previous of this.level.battles ?? []) {
       if (previous.x < encounter.x) this.completedBattleIds.add(previous.id);
@@ -142,7 +143,7 @@ export class Runner {
     this.grounded = false;
     this.battle = new RobberBattle(encounter.robberCount, encounter.difficulty);
     this.battleId = encounter.id;
-    this.battleProgress = this.practiceBattle;
+    this.battleProgress = encounter.x / this.level.length;
   }
 
   step(deltaMs: number, input: RunnerInput): RunnerFrame {

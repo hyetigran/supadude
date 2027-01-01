@@ -169,8 +169,8 @@ function tick(runner: Runner, frame: RunnerFrame): RunnerFrame {
 }
 
 describe("arena integration", () => {
-  it.each([0.5, 0.9] as const)("starts QA practice directly at %s and retries that fight", (progress) => {
-    const runner = new Runner(empty, undefined, progress);
+  it.each([["half", 0.5], ["late", 0.9]] as const)("starts practice in the %s fight and retries that fight", (id, progress) => {
+    const runner = new Runner(empty, undefined, id);
     let frame = runner.step(0, { jumpHeld: false });
     expect(frame.progress).toBe(progress);
     expect(frame.distance).toBe(empty.length * progress);
@@ -182,7 +182,7 @@ describe("arena integration", () => {
   });
 
   it("resumes after 90% practice without starting the skipped 50% fight", () => {
-    const runner = new Runner(empty, undefined, 0.9);
+    const runner = new Runner(empty, undefined, "late");
     let frame = runner.step(0, { jumpHeld: false });
     let wins = 0;
     for (let i = 0; i < 120 * 40 && frame.phase !== "complete"; i++) {
@@ -191,6 +191,20 @@ describe("arena integration", () => {
     }
     expect(frame.phase).toBe("complete");
     expect(wins).toBe(1);
+  });
+
+  it.each([0, 1, 3])("completes a Level with %i battles at uneven positions", (count) => {
+    const battles = [{ id: "a", x: 120, robberCount: 1 }, { id: "b", x: 700, robberCount: 2 }, { id: "c", x: 1530, robberCount: 1 }].slice(0, count);
+    const runner = new Runner({ ...empty, battles });
+    let frame = runner.step(0, { jumpHeld: false });
+    const entries: number[] = [];
+    for (let i = 0; i < 120 * 90 && frame.phase !== "complete"; i++) {
+      frame = tick(runner, frame);
+      if (frame.events.some(({ type }) => type === "battleStarted")) entries.push(frame.progress * empty.length);
+    }
+    expect(frame.phase).toBe("complete");
+    expect(frame.attempt).toBe(1);
+    expect(entries.map(Math.round)).toEqual(battles.map(({ x }) => x));
   });
 
   it("runs two fights, freezes course distance, replenishes health and resumes to completion", () => {
