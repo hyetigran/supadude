@@ -497,8 +497,10 @@ export class GameScene extends Phaser.Scene {
     this.abilityText?.setVisible(flying).setText(`FLIGHT ${(frame.flightRemainingMs / 1000).toFixed(1)}s  ·  HOLD TO RISE / RELEASE TO DESCEND`);
     this.carPowerText?.setVisible(frame.carPower !== null && frame.phase !== "dead")
       .setY(flying ? 99 : 62)
-      .setColor(frame.carPower === "fire" ? "#991b1b" : frame.carPower === "water" ? "#1e40af" : "#854d0e")
       .setText(`${frame.carPower?.toUpperCase() ?? ""} ${(frame.carPowerRemainingMs / 1000).toFixed(1)}s  ·  ${frame.carPower === "fire" ? "F / X: BURN BUSHES" : frame.carPower === "water" ? "F / X: CLEAR TRASH CANS" : "F / X: ZAP HYDRANTS"}`);
+    // Unlike setText, setColor redraws and re-uploads the label even when nothing changed.
+    const powerTextColor = frame.carPower === "fire" ? "#991b1b" : frame.carPower === "water" ? "#1e40af" : "#854d0e";
+    if (this.carPowerText && this.carPowerText.style.color !== powerTextColor) this.carPowerText.setColor(powerTextColor);
     const percent = Math.floor(frame.progress * 100);
     const text = `${this.difficulty.toUpperCase()}    ATTEMPT ${frame.attempt}    ${percent}%    COINS ${frame.coinsCollected}/${this.level.totalCoins}`;
     if (this.hudText && this.hudText.text !== text) {
