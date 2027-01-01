@@ -1,5 +1,6 @@
 import { MAX_ROBBERS, type BossDifficulty } from "./RobberBattle";
-import { LEVEL, type HazardKind, type Level } from "./Level";
+import type { HazardKind, Level } from "./Level";
+import { LEVEL } from "./PublishedLevels";
 import { tuningForDifficulty, type Difficulty } from "./Difficulty";
 
 export const OBSTACLE_OPTIONS = [
