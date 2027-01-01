@@ -89,9 +89,7 @@ Supa Dude begins each fight with three health: two extra hits before the third h
 **Boss Practice**:
 QA lists the current Level's battles, and each has a “Go to fight” button. It applies the current form settings, enables battles, and starts the chosen fight immediately. Retry returns to that fight with full health. Earlier fights are marked skipped; winning resumes the course at the chosen battle, initially airborne to clear geometry at the skipped approach. Normal play retains its saved position and jump state when entering and leaving combat.
 
-## Level creation (planned, ADR-0012)
-
-Parts of this section are still being built.
+## Level creation (ADR-0012)
 
 **Level Creator**:
 The visual tool for making Levels, opened from QA. It exists only when the game runs locally; players never see it.

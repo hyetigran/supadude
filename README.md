@@ -16,6 +16,15 @@ npm test
 npm run build
 ```
 
+## Making Levels
+
+Run the dev server, open the game, and choose QA, then "Open Level Creator". It exists only under `npm run dev`.
+
+- Work is kept in the browser as you edit. Save writes a Draft to `src/levels/drafts/`.
+- Play From Here tests any point. "Play all" runs the whole Level from 0%.
+- Beat the Level on Normal and Hard to publish it. Publish writes `src/levels/<id>.json`, which players get in the next build.
+- Commit the Level files like any other change. Renaming or reordering also needs Publish before players see it.
+
 ## Architecture
 
 - `src/game/Runner.ts` is the authoritative fixed-step gameplay module.

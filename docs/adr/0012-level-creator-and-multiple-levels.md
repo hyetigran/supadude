@@ -1,6 +1,6 @@
 # Level Creator and multiple authored Levels
 
-Status: Accepted, not yet built — 2026-12-31
+Status: Accepted — 2026-12-31
 
 ## Context
 
