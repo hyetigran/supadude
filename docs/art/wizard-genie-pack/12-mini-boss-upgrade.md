@@ -6,10 +6,10 @@ Order: prompt 1, owner approval of the still image, then prompt 2. Prompt 3 can 
 
 What these prompts fix in the current art:
 
-- Ordinary robbers now use the approved walk art, but the game can only tilt a standing frame to show a warning or a hit.
+- Ordinary robbers use the approved walk and throw, but the game can only tilt a standing frame to show a hit or a recovery.
 - The approved throw holds nearly the same pose for about ten of its 16 frames, so it gives little warning.
 - The head faces the viewer while the body walks sideways.
-- There is no punch, hit or defeat animation in the approved style, and the game needs all three.
+- There is no hit, recovery or defeat animation in the approved style, and the game needs all three.
 
 ## 1. robber-boss-master
 
@@ -71,17 +71,16 @@ MOTION: <name> — <description>
 
 ## 3. Ordinary robber animations
 
-References: the approved robber master, `approved-art-style.png`
+References: the approved robber master, `approved-art-style.png`, `money-bag.png`
 
-Use the block from prompt 2 with these changes: the character is the existing robber (AutoSprite `a0e87c98`), he has no scarf or sack, and he appears about 60 pixels tall.
+Use the block from prompt 2 with these changes: the character is the existing robber (AutoSprite `a0e87c98`), he has no scarf, he appears about 60 pixels tall, and any bag matches `money-bag.png`. The order and reasons are in the [animation plan](../../design/robber-animation-plan.md).
 
 | Name | Description to paste | Length |
 | --- | --- | --- |
-| `robber-run` | Looping sneaky run with a forward lean, high knees and swinging arms. Head and body both face right. | 10–12 frames |
-| `robber-windup` | Warning before a punch. He leans back with one arm pulled far behind him. End on a pose that can hold. | 6 frames |
-| `robber-punch` | From the windup, one quick straight punch with a forward lunge. | 4 frames |
-| `robber-recover` | He is off balance after the punch, stumbles and straightens up. | 11 frames |
-| `robber-hit` | He squashes down as if stomped on the head, then wobbles upright. | 9 frames |
-| `robber-defeat` | He topples backward and lands flat with his legs in the air. End on a pose that can hold. | 10–12 frames |
+| `robber-hit` | No bag. He squashes down as if stomped on the head, then wobbles upright. | 9 frames |
+| `robber-defeat` | No bag. He topples backward and lands flat with his legs in the air. End on a pose that can hold. | 10–12 frames |
+| `robber-walk-bag` | Looping sneaky walk with a forward lean and high knees. His back arm holds a money bag slung over his shoulder. Head and body both face right. | 10–12 frames |
+| `robber-throw` | He swings the bag from his shoulder in a big arc overhead, leaning far back, then whips his arm forward. The bag vanishes on the release frame. | 9 frames of warning, then 3 of follow-through |
+| `robber-recover` | No bag. He stumbles after the throw, then reaches behind his back and pulls out a fresh bag on the last frames. | 11 frames |
 
-The `windup`, `recover` and `hit` lengths match the game's Medium timings at 15 fps: 400 ms, 750 ms and 600 ms.
+Lengths match the game's Medium timings at 15 fps: 600 ms warning, 750 ms recovery and 600 ms stun.

@@ -4,7 +4,7 @@ Copy one complete block per request. Attach the listed references through Wizard
 
 ## Installed assets (status, 2026-12-31)
 
-The owner approved master v3: white face, thick straight grey mask with no eye holes, smirk, angry brows, no cap, no hands, no feet, no shadow. It is registered as AutoSprite character `a0e87c98`. The walk sheet is drawn in Robber Battles (`src/game/BattleField.ts`, `src/game/RobberFit.ts`); until punch and hit art exists, the game tilts a standing frame for the warning and recovery. The attack sheet and money bag are not used yet, because robbers punch rather than throw.
+The owner approved master v3: white face, thick straight grey mask with no eye holes, smirk, angry brows, no cap, no hands, no feet, no shadow. It is registered as AutoSprite character `a0e87c98`. All three are drawn in Robber Battles (`src/game/BattleField.ts`, `src/game/RobberFit.ts`). The warning plays attack cells 7–15, and the bag is then thrown as `money-bag.png`. Until hit and recovery art exists, the game tilts a standing frame. See the [animation plan](../../design/robber-animation-plan.md).
 
 | File | Content | Notes |
 | --- | --- | --- |

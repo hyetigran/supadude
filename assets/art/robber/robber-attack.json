@@ -1,7 +1,7 @@
 {
   "type": "sprite-sheet-pack",
   "label": "robber-attack",
-  "status": "generated, not wired into game (owner approved robber master v3)",
+  "status": "in game",
   "image": "robber-attack.png",
   "sheet": {
     "cols": 4,
