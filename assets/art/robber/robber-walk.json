@@ -1,0 +1,194 @@
+{
+  "type": "sprite-sheet-pack",
+  "label": "robber-walk",
+  "status": "in game (owner approved robber master v3)",
+  "usedBy": "src/game/BattleField.ts (texture key robber-walk); scale and poses in src/game/RobberFit.ts",
+  "image": "robber-walk.png",
+  "sheet": {
+    "cols": 4,
+    "rows": 3,
+    "frameW": 422,
+    "frameH": 464,
+    "imageW": 1688,
+    "imageH": 1392,
+    "frameCount": 12,
+    "layout": "row-major"
+  },
+  "tags": [
+    {
+      "name": "walk",
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "fps": 15,
+      "loop": true,
+      "indexBase": 0
+    }
+  ],
+  "anchors": {
+    "groundY": 451,
+    "torsoX": 283
+  },
+  "sharedCanvas": {
+    "note": "All robber sheets use the same crop of the 1024x576 AutoSprite canvas, so scale and ground line match; the game mirrors horizontally for pursuit.",
+    "sourceCropRect": [
+      254,
+      32,
+      676,
+      496
+    ]
+  },
+  "frames": [
+    {
+      "cell": 0,
+      "sourceSheetFrame": 14,
+      "bbox": [
+        200,
+        71,
+        365,
+        435
+      ]
+    },
+    {
+      "cell": 1,
+      "sourceSheetFrame": 15,
+      "bbox": [
+        200,
+        73,
+        366,
+        451
+      ]
+    },
+    {
+      "cell": 2,
+      "sourceSheetFrame": 16,
+      "bbox": [
+        200,
+        72,
+        366,
+        451
+      ]
+    },
+    {
+      "cell": 3,
+      "sourceSheetFrame": 17,
+      "bbox": [
+        201,
+        70,
+        366,
+        450
+      ]
+    },
+    {
+      "cell": 4,
+      "sourceSheetFrame": 18,
+      "bbox": [
+        201,
+        70,
+        366,
+        446
+      ]
+    },
+    {
+      "cell": 5,
+      "sourceSheetFrame": 19,
+      "bbox": [
+        201,
+        70,
+        366,
+        445
+      ]
+    },
+    {
+      "cell": 6,
+      "sourceSheetFrame": 20,
+      "bbox": [
+        200,
+        73,
+        366,
+        449
+      ]
+    },
+    {
+      "cell": 7,
+      "sourceSheetFrame": 21,
+      "bbox": [
+        200,
+        71,
+        366,
+        444
+      ]
+    },
+    {
+      "cell": 8,
+      "sourceSheetFrame": 22,
+      "bbox": [
+        200,
+        69,
+        365,
+        449
+      ]
+    },
+    {
+      "cell": 9,
+      "sourceSheetFrame": 23,
+      "bbox": [
+        200,
+        71,
+        366,
+        449
+      ]
+    },
+    {
+      "cell": 10,
+      "sourceSheetFrame": 24,
+      "bbox": [
+        200,
+        71,
+        366,
+        449
+      ]
+    },
+    {
+      "cell": 11,
+      "sourceSheetFrame": 25,
+      "bbox": [
+        200,
+        73,
+        366,
+        451
+      ]
+    }
+  ],
+  "provenance": {
+    "characterAssetId": "a0e87c98",
+    "keyingJobId": "2e5e7a86",
+    "sourceVideo": "robber-walk-1794866111166.mp4",
+    "loopFromKeyedSheetFrames": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "purpleTintPixelsNeutralised": 0
+  }
+}

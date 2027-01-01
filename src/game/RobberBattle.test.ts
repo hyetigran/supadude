@@ -100,6 +100,23 @@ describe("robber arenas", () => {
     expect(frame.outcome).toBe("lost");
   });
 
+  it("Medium robbers close in and punch sooner than Easy ones, but still warn first", () => {
+    const firstPunch = (difficulty: "easy" | "medium") => {
+      const battle = new RobberBattle(1, difficulty);
+      let windupTicks = 0;
+      for (let i = 1; i < 120 * 20; i++) {
+        const frame = battle.step(DT, { jumpHeld: false }, false);
+        if (frame.robbers[0].attack === "windup") windupTicks++;
+        if (frame.health < 3) return { at: i * DT, warning: windupTicks * DT };
+      }
+      throw new Error("never punched");
+    };
+    const easy = firstPunch("easy"), medium = firstPunch("medium");
+    expect(medium.at).toBeLessThan(easy.at);
+    expect(medium.warning).toBeLessThan(easy.warning);
+    expect(medium.warning).toBeGreaterThan(0.35);
+  });
+
   it("shoots only with a power-up and honors cooldown", () => {
     const battle = new RobberBattle(1);
     for (let i = 0; i < 80; i++) battle.step(DT, { moveX: 1, jumpHeld: false }, false);

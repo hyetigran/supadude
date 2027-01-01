@@ -2,6 +2,20 @@
 
 Copy one complete block per request. Attach the listed references through Wizard Genie; local filenames are not public image URLs.
 
+## Installed assets (status, 2026-12-31)
+
+The owner approved master v3: white face, thick straight grey mask with no eye holes, smirk, angry brows, no cap, no hands, no feet, no shadow. It is registered as AutoSprite character `a0e87c98`. The walk sheet is drawn in Robber Battles (`src/game/BattleField.ts`, `src/game/RobberFit.ts`); until punch and hit art exists, the game tilts a standing frame for the warning and recovery. The attack sheet and money bag are not used yet, because robbers punch rather than throw.
+
+| File | Content | Notes |
+| --- | --- | --- |
+| `assets/art/robber/robber-walk.png/.json` | 12-frame in-place walk loop, 15 fps | 4×3 grid of 422×464 cells |
+| `assets/art/robber/robber-attack.png/.json` | 16-frame overhand money-bag throw, 15 fps | Tags: `windup` 0–13, `throw` 14–15, `attack` 0–15. The bag is in hand in every frame. |
+| `assets/art/robber/money-bag.png/.json` | Thrown projectile (tan sack, single `$`) | The game spawns it and rotates it in flight |
+
+- Both robber sheets use the same crop of the AutoSprite canvas. Shared origin: torsoX 283, groundY ≈ 450 (cell px). Mirror the sprite for pursuit.
+- Release happens when cell 15 finishes. Switch the robber back to walk and spawn `money-bag.png` at cell (191.3, 64.2), scaled ×0.227 to match the bag in hand. Mirror X when the robber faces left.
+- Known limits: the walk has a front-facing face, and the arms tuck into the torso on some frames. The throw's follow-through was cut because the source drew finger hands and a bag in flight.
+
 ## robber-master
 
 References: `approved-art-style.png`
@@ -116,6 +130,8 @@ Match the attached approved-art-style.png: clean bold rounded black outer outlin
 ```
 
 ## Robber boss (mini boss)
+
+> Superseded by [12-mini-boss-upgrade.md](12-mini-boss-upgrade.md): the prompts below predate the approved robber look (white face, grey mask, no cap or hands).
 
 The robber boss is a proposed mini boss: a larger robber that holds a money bag and throws it at Supa Dude, then reaches for a new one. It also keeps a short punch. Generate the master after the ordinary robber so you can attach `robber-master` for consistency. The thrown bag is a separate projectile so the game controls its arc and hit timing.
 

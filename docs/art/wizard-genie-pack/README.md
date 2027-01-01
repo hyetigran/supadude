@@ -30,5 +30,6 @@ The robber design is a proposed extension using the same simple stick-figure con
 - [09-interface.md](09-interface.md) — 22 prompts
 - [10-package.md](10-package.md) — 1 prompts
 - [11-optional-audio.md](11-optional-audio.md) — 9 prompts
+- [12-mini-boss-upgrade.md](12-mini-boss-upgrade.md) — 3 prompts
 
 `prompts.json` contains the same prompts as structured data. It is a generation plan, not a manifest claiming assets already exist. Reference PNGs are included in the ZIP. Source video duration is not gameplay action duration; use exported frame metadata and select usable tags during later integration.

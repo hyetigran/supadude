@@ -6,7 +6,7 @@ import { InputManager } from "../game/InputManager";
 import { KeyboardAdapter } from "../game/KeyboardAdapter";
 import { type Level } from "../game/Level";
 import { defaultQASettings, qaLevel, qaTuning } from "../game/QASettings";
-import { BattleField } from "../game/BattleField";
+import { BattleField, preloadRobbers } from "../game/BattleField";
 import { QAPanel } from "./QAPanel";
 import { ObstacleField } from "../game/ObstacleField";
 import { preloadTraffic } from "../game/TrafficArt";
@@ -132,6 +132,7 @@ export class GameScene extends Phaser.Scene {
     preloadTraffic(this);
     preloadObjects(this);
     preloadScenery(this);
+    preloadRobbers(this);
   }
 
   create(data: { autoStart?: boolean; practiceBattle?: 0.5 | 0.9 } = {}): void {

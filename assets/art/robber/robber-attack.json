@@ -1,0 +1,310 @@
+{
+  "type": "sprite-sheet-pack",
+  "label": "robber-attack",
+  "status": "generated, not wired into game (owner approved robber master v3)",
+  "image": "robber-attack.png",
+  "sheet": {
+    "cols": 4,
+    "rows": 4,
+    "frameW": 422,
+    "frameH": 464,
+    "imageW": 1688,
+    "imageH": 1856,
+    "frameCount": 16,
+    "layout": "row-major"
+  },
+  "tags": [
+    {
+      "name": "windup",
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "fps": 15,
+      "loop": false,
+      "indexBase": 0
+    },
+    {
+      "name": "throw",
+      "frames": [
+        14,
+        15
+      ],
+      "fps": 15,
+      "loop": false,
+      "indexBase": 0
+    },
+    {
+      "name": "attack",
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "fps": 15,
+      "loop": false,
+      "indexBase": 0
+    }
+  ],
+  "anchors": {
+    "groundY": 450,
+    "torsoX": 283,
+    "torsoNote": "head/torso column at rest; identical in robber-walk so both sheets share origin (283/422, groundY/464)"
+  },
+  "sharedCanvas": {
+    "note": "All robber sheets use the same crop of the 1024x576 AutoSprite canvas, so scale and ground line match; the game mirrors horizontally for pursuit.",
+    "sourceCropRect": [
+      254,
+      32,
+      676,
+      496
+    ]
+  },
+  "frames": [
+    {
+      "cell": 0,
+      "sourceSheetFrame": 0,
+      "bbox": [
+        75,
+        54,
+        399,
+        449
+      ]
+    },
+    {
+      "cell": 1,
+      "sourceSheetFrame": 1,
+      "bbox": [
+        75,
+        54,
+        399,
+        450
+      ]
+    },
+    {
+      "cell": 2,
+      "sourceSheetFrame": 2,
+      "bbox": [
+        75,
+        54,
+        399,
+        449
+      ]
+    },
+    {
+      "cell": 3,
+      "sourceSheetFrame": 3,
+      "bbox": [
+        75,
+        54,
+        396,
+        450
+      ]
+    },
+    {
+      "cell": 4,
+      "sourceSheetFrame": 4,
+      "bbox": [
+        75,
+        54,
+        399,
+        450
+      ]
+    },
+    {
+      "cell": 5,
+      "sourceSheetFrame": 5,
+      "bbox": [
+        75,
+        54,
+        399,
+        450
+      ]
+    },
+    {
+      "cell": 6,
+      "sourceSheetFrame": 6,
+      "bbox": [
+        75,
+        54,
+        370,
+        449
+      ]
+    },
+    {
+      "cell": 7,
+      "sourceSheetFrame": 7,
+      "bbox": [
+        66,
+        59,
+        396,
+        450
+      ]
+    },
+    {
+      "cell": 8,
+      "sourceSheetFrame": 8,
+      "bbox": [
+        62,
+        64,
+        394,
+        450
+      ]
+    },
+    {
+      "cell": 9,
+      "sourceSheetFrame": 9,
+      "bbox": [
+        48,
+        77,
+        385,
+        450
+      ]
+    },
+    {
+      "cell": 10,
+      "sourceSheetFrame": 10,
+      "bbox": [
+        32,
+        79,
+        375,
+        450
+      ]
+    },
+    {
+      "cell": 11,
+      "sourceSheetFrame": 11,
+      "bbox": [
+        21,
+        82,
+        364,
+        450
+      ]
+    },
+    {
+      "cell": 12,
+      "sourceSheetFrame": 12,
+      "bbox": [
+        10,
+        81,
+        345,
+        450
+      ]
+    },
+    {
+      "cell": 13,
+      "sourceSheetFrame": 13,
+      "bbox": [
+        10,
+        81,
+        366,
+        450
+      ]
+    },
+    {
+      "cell": 14,
+      "sourceSheetFrame": 14,
+      "bbox": [
+        21,
+        40,
+        379,
+        450
+      ]
+    },
+    {
+      "cell": 15,
+      "sourceSheetFrame": 15,
+      "bbox": [
+        124,
+        10,
+        411,
+        450
+      ]
+    }
+  ],
+  "release": {
+    "frame": 15,
+    "when": "on completion of cell 15 (last cell): hide the painted bag by switching the robber to walk/idle and spawn money-bag.png in the same tick",
+    "spawnX": 191.3,
+    "spawnY": 64.2,
+    "spawnNote": "cell pixels, centre of the painted bag in cell 15 (raised overhead, behind/above the head); mirror X when the robber faces left",
+    "bagScaleVsMoneyBagPng": 0.227,
+    "bagScaleNote": "in-hand bag is ~150 px tall vs 662 px opaque height in money-bag.png; scale the projectile by this to keep the same size"
+  },
+  "bagInHand": {
+    "cells": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "centreCell0": [
+      138.6,
+      144.2
+    ],
+    "note": "the same tan $ bag is painted in every cell; no bag in flight, no trail or target"
+  },
+  "provenance": {
+    "characterAssetId": "4725b002 (robber holding bag pose)",
+    "autoSpriteAssetId": "ef642896-b949-49f7-83c0-43264568305d",
+    "keyingJobId": "eb52fc66-94e3-4e5f-a48c-7ca45232a5cf",
+    "sourceVideo": "robber-attack-1794866412217.mp4",
+    "fromKeyedSheetFrames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "excluded": "keyed frames 16-44: 16 smears the bag over the face, 17+ lunge off the ground, paint the bag flying away and draw finger hands",
+    "purpleTintPixelsNeutralised": 214
+  }
+}

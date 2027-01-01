@@ -14,6 +14,15 @@ QA can launch the 50% or 90% battle directly using the current settings, automat
 
 ## Boss difficulty
 
-QA offers Medium (default) and Easy independently of the course's Normal/Hard speed setting. Medium retains the sidewalk combat restrictions above. Easy restores held-jump repetition and consecutive bounce attacks: no landing recovery, no single-stomp restriction, and no stomp knockback. This changes only jumping/stomping rules; horizontal-only movement, enemy punches, health, and shooting are shared. Both regular encounters and practice fights receive the selected difficulty.
+QA offers Medium (default) and Easy independently of the course's Normal/Hard speed setting. Medium retains the sidewalk combat restrictions above. Easy restores held-jump repetition and consecutive bounce attacks: no landing recovery, no single-stomp restriction, and no stomp knockback. Horizontal-only movement, health, and shooting are shared. Both regular encounters and practice fights receive the selected difficulty.
+
+Update, 2026-12-31: players found the robbers too easy, so Medium robbers are now more aggressive. Easy keeps the original timings. Values live in `ROBBER_TUNING`.
+
+| | Easy (original) | Medium |
+| --- | --- | --- |
+| Chase speed | 85 px/s | 100 px/s |
+| Punch warning | 450 ms | 400 ms |
+| Recovery after a punch | 900 ms | 750 ms |
+| Stun after a stomp | 700 ms | 600 ms |
 
 Defaults are two robbers at 50% and three at 90%. QA provides separate 1–50 count controls for each fight; neither changes the other. Practice shortcuts use the corresponding count, and Reset Defaults restores two and three.

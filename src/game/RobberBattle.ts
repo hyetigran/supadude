@@ -31,6 +31,14 @@ export const BATTLE_MAX_HEALTH = 3;
 export const ROBBER_HEALTH = 2;
 export const MAX_ROBBERS = 50;
 
+/** Robber aggression per Boss Difficulty: speed in px/s, the rest in seconds. */
+export const ROBBER_TUNING: Record<BossDifficulty, {
+  chaseSpeed: number; windupSeconds: number; recoverSeconds: number; stunSeconds: number;
+}> = {
+  easy: { chaseSpeed: 85, windupSeconds: 0.45, recoverSeconds: 0.9, stunSeconds: 0.7 },
+  medium: { chaseSpeed: 100, windupSeconds: 0.4, recoverSeconds: 0.75, stunSeconds: 0.6 },
+};
+
 /** Arena coordinates use the 800px game width and y relative to the course ground. */
 export class RobberBattle {
   private x = 180;
@@ -88,6 +96,7 @@ export class RobberBattle {
         .filter(({ distance }) => distance <= 260).sort((a, b) => a.distance - b.distance)[0]?.robber;
       if (target) { this.shotVisibleSeconds = 0.12; target.health--; this.shot = { x: target.x, y: target.y - 18 }; }
     }
+    const tuning = ROBBER_TUNING[this.difficulty];
     for (const robber of this.robbers) {
       if (robber.health <= 0) continue;
       const dx = this.x - robber.x;
@@ -98,14 +107,14 @@ export class RobberBattle {
         this.z = 29;
         this.velocityZ = 340;
         robber.attack = "recover";
-        robber.timer = 0.7;
+        robber.timer = tuning.stunSeconds;
         if (this.difficulty === "medium") robber.x = Math.max(32, Math.min(768, robber.x + (dx <= 0 ? 1 : -1) * 65));
         continue;
       }
       if (robber.attack === "chase") {
-        if (distance < 42) { robber.attack = "windup"; robber.timer = 0.45; }
+        if (distance < 42) { robber.attack = "windup"; robber.timer = tuning.windupSeconds; }
         else {
-          robber.x += dx / distance * 85 * dt;
+          robber.x += dx / distance * tuning.chaseSpeed * dt;
         }
       } else {
         robber.timer -= dt;
@@ -115,7 +124,7 @@ export class RobberBattle {
               this.health--;
               this.invulnerability = 1;
             }
-            robber.attack = "recover"; robber.timer = 0.9;
+            robber.attack = "recover"; robber.timer = tuning.recoverSeconds;
           } else robber.attack = "chase";
         }
       }
