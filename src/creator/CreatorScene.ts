@@ -1,11 +1,13 @@
 import Phaser from "phaser";
 import { Backdrop } from "../game/Backdrop";
 import { createRobberImage } from "../game/BattleField";
-import type { LevelTheme, Part } from "../game/LevelFile";
+import { levelFromFile, type LevelTheme, type Part } from "../game/LevelFile";
 import { createCoinArt, createFinishArt, createHazardArt, createPowerArt, createSolidArt } from "../game/TrackArt";
+import { RUNNER_TUNING } from "../game/Runner";
 import { RENDER_SCALE, VIEWPORT } from "../game/Viewport";
 import { DEPTH_HUD, DEPTH_TRACK, groundYForViewport } from "../game/VisualScale";
 import { MIN_ZOOM, type Creator } from "./Creator";
+import { jumpArc, type ArcEnd } from "./testPlay";
 import { finishX, newPart, partAt, partBox, partEvents } from "./parts";
 
 const GROUND_Y = groundYForViewport(VIEWPORT.height);
@@ -14,6 +16,7 @@ const DRAG_THRESHOLD = 4;
 const SELECTED_COLOR = 0x2563eb;
 const HOVER_COLOR = 0x0f172a;
 const FINISH_HALF_WIDTH = 50;
+const ARC_COLORS: Record<ArcEnd, number> = { landed: 0x15803d, crashed: 0xdc2626, flying: 0x0284c7, other: 0x15803d };
 
 type Point = { x: number; altitude: number };
 type Drag =
@@ -24,6 +27,7 @@ type Drag =
 /** Draws the Level with the game's own art and turns pointer and key input into edits. */
 export class CreatorScene extends Phaser.Scene {
   private creator!: Creator;
+  private playFrom!: (x: number) => void;
   private backdrop?: Backdrop;
   private theme?: LevelTheme;
   private finish!: Phaser.GameObjects.Container;
@@ -36,8 +40,9 @@ export class CreatorScene extends Phaser.Scene {
 
   constructor() { super("CreatorScene"); }
 
-  create(data: { creator: Creator }): void {
+  create(data: { creator: Creator; playFrom: (x: number) => void }): void {
     this.creator = data.creator;
+    this.playFrom = data.playFrom;
     this.drawn.clear();
     this.drag = this.pointer = this.ghost = undefined;
     this.spaceHeld = false;
@@ -93,6 +98,8 @@ export class CreatorScene extends Phaser.Scene {
     }
     if (event.button !== 0) return;
     const { tool } = this.creator;
+    if (tool === "play") { this.playFrom(point.x); return; }
+    if (tool === "jump") { this.creator.set({ arcX: Math.max(0, Math.round(point.x)) }); return; }
     if (tool !== "select") {
       this.creator.place(tool, point.x, point.altitude);
       return;
@@ -157,6 +164,8 @@ export class CreatorScene extends Phaser.Scene {
       case "Space": if (!target?.closest?.("button")) act(() => { this.spaceHeld = true; }); return;
       case "Escape": return act(() => this.drag ? this.cancelDrag() : creator.tool === "select" ? creator.set({ selection: new Set() }) : creator.set({ tool: "select" }));
       case "Delete": case "Backspace": return act(() => creator.deleteSelected());
+      case "KeyP": return act(() => this.pointer ? this.playFrom(this.pointer.x) : creator.set({ tool: "play" }));
+      case "KeyJ": return act(() => creator.set({ tool: "jump" }));
       case "KeyV": return act(() => creator.set({ tool: "select" }));
       case "KeyG": return act(() => creator.set({ snap: !creator.snap }));
       case "Equal": return act(() => creator.zoomAt(1.25));
@@ -231,10 +240,9 @@ export class CreatorScene extends Phaser.Scene {
   /** A see-through preview of the Part about to be placed. */
   private drawGhost(): void {
     const { tool, grid } = this.creator;
-    const visible = tool !== "select" && !!this.pointer && !this.drag;
-    if (!visible) { this.ghost?.object.setVisible(false); return; }
+    if (tool === "select" || tool === "play" || tool === "jump" || !this.pointer || this.drag) { this.ghost?.object.setVisible(false); return; }
     const snap = (value: number): number => grid ? Math.round(value / grid) * grid : value;
-    const part = newPart(tool, "ghost", snap(this.pointer!.x), Math.max(10, snap(this.pointer!.altitude)));
+    const part = newPart(tool, "ghost", snap(this.pointer.x), Math.max(10, snap(this.pointer.altitude)));
     const key = JSON.stringify({ ...part, x: 0 });
     if (this.ghost?.key !== key) {
       this.ghost?.object.destroy();
@@ -261,5 +269,25 @@ export class CreatorScene extends Phaser.Scene {
     const hovered = this.pointer && !this.drag && creator.tool === "select" ? this.partUnder(this.pointer) : undefined;
     if (hovered && !creator.selection.has(hovered.id)) outline(hovered, HOVER_COLOR, 1);
     for (const part of creator.selectedParts) outline(part, SELECTED_COLOR, 2.5);
+    if (creator.arcX !== null) this.drawArc(creator.arcX, 1);
+    if (!this.pointer || this.pointer.x < 0) return;
+    if (creator.tool === "jump") this.drawArc(this.pointer.x, 0.55);
+    if (creator.tool === "play") {
+      g.lineStyle(3 / zoom, ARC_COLORS.landed, 1).lineBetween(this.pointer.x, GROUND_Y - 130, this.pointer.x, GROUND_Y);
+    }
+  }
+
+  /** The path of Supa Dude's body through a jump, and where it ends. */
+  private drawArc(x: number, alpha: number): void {
+    const { overlay: g, creator } = this;
+    const { points, end } = jumpArc(levelFromFile(creator.file), x, creator.difficulty);
+    const { playerWidth: width, playerHeight: height } = RUNNER_TUNING;
+    const color = ARC_COLORS[end];
+    g.fillStyle(color, 0.16 * alpha);
+    // Boxes every few steps show the space the body needs, not just its path.
+    for (let index = 0; index < points.length; index += 8) g.fillRect(points[index].x - width / 2, GROUND_Y - points[index].altitude - height, width, height);
+    g.lineStyle(3 / creator.view.zoom, color, alpha);
+    g.strokePoints(points.map((point) => ({ x: point.x, y: GROUND_Y - point.altitude - height / 2 }) as Phaser.Math.Vector2));
+    for (const point of [points[0], points[points.length - 1]]) g.strokeRect(point.x - width / 2, GROUND_Y - point.altitude - height, width, height);
   }
 }

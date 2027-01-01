@@ -43,7 +43,7 @@ export class PauseOverlay {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  show(kind: PauseOverlayKind, onDismiss: (difficulty?: Difficulty) => void, onMainMenu?: () => void, startMenu?: StartMenu): void {
+  show(kind: PauseOverlayKind, onDismiss: (difficulty?: Difficulty) => void, onMainMenu?: () => void, startMenu?: StartMenu, exitLabel = "MAIN MENU"): void {
     this.destroy();
 
     const { width, height } = VIEWPORT;
@@ -144,7 +144,7 @@ export class PauseOverlay {
 
     const resume = () => { this.destroy(); onDismiss(); };
     for (const [label, y, action] of [
-      ["RESUME", 0, resume], ["MAIN MENU", 48, () => { this.destroy(); onMainMenu?.(); }],
+      ["RESUME", 0, resume], [exitLabel, 48, () => { this.destroy(); onMainMenu?.(); }],
     ] as const) {
       const button = this.scene.add.text(width / 2, height / 2 + y, label, {
         fontFamily: "Arial, sans-serif", fontSize: "18px", color: "#ffffff",

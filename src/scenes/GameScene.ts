@@ -17,8 +17,8 @@ import { preloadObjects } from "../game/ObjectArt";
 import { Backdrop } from "../game/Backdrop";
 import { CONTACT_SHADOW_KEY, preloadScenery } from "../game/SceneryArt";
 import contactShadowMeta from "../../assets/art/scenery/contact-shadow.json";
-import { type Difficulty } from "../game/Difficulty";
-import { Runner, type RunnerEvent, type RunnerFrame } from "../game/Runner";
+import { tuningForDifficulty, type Difficulty } from "../game/Difficulty";
+import { Runner, type RunnerEvent, type RunnerFrame, type RunnerStart } from "../game/Runner";
 import { Sfx } from "../game/Sfx";
 import {
   DEPTH_HUD,
@@ -59,10 +59,22 @@ const PROGRESS_HEIGHT = 7;
 const PAUSE_BUTTON_SIZE = 44;
 const PAUSE_BUTTON_PAD = 12;
 
-interface GameSceneData {
+/** Test play of a Level that is not in the Level Select. */
+export interface TestPlay {
+  level: PublishedLevel;
+  difficulty: Difficulty;
+  /** Every Attempt starts here. Left out, it is a full Attempt from 0%. */
+  startX?: number;
+  /** What leaving returns to, such as "LEVEL CREATOR". */
+  exitLabel: string;
+  onExit: () => void;
+}
+
+export interface GameSceneData {
   /** Opens on the menu by default. */
   screen?: "menu" | "difficulty" | "play";
   practiceBattle?: string;
+  test?: TestPlay;
 }
 
 /**
@@ -73,6 +85,7 @@ interface GameSceneData {
 export class GameScene extends Phaser.Scene {
   private qaSettings = defaultQASettings();
   private published: PublishedLevel = PUBLISHED_LEVELS[0];
+  private test?: TestPlay;
   private level!: Level;
   private readonly levelSelect = new LevelSelect();
   private readonly qaPanel = new QAPanel();
@@ -136,7 +149,9 @@ export class GameScene extends Phaser.Scene {
   create(data: GameSceneData = {}): void {
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
     this.qaOpen = false;
-    this.level = qaLevel(this.qaSettings, this.published.level);
+    this.test = data.test;
+    // Test play always uses the Level as authored, whatever QA is set to.
+    this.level = this.test ? this.test.level.level : qaLevel(this.qaSettings, this.published.level);
     this.runner = new Runner(this.level);
     this.frame = this.runner.step(0, { jumpHeld: false });
     this.playerInput = new InputManager();
@@ -149,7 +164,7 @@ export class GameScene extends Phaser.Scene {
     this.reducedMotion =
       typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    this.backdrop = new Backdrop(this, this.groundY, this.published.theme);
+    this.backdrop = new Backdrop(this, this.groundY, (this.test?.level ?? this.published).theme);
     this.battleField = new BattleField(this, this.groundY);
     this.obstacleField = new ObstacleField(this, this.groundY, CHARACTER_X, this.level);
     this.collectibleField = new CollectibleField(this, this.groundY, CHARACTER_X, this.level.coins, this.reducedMotion);
@@ -169,11 +184,13 @@ export class GameScene extends Phaser.Scene {
 
     this.createHud();
     this.pauseButton = this.createPauseButton();
-    this.qaButton = this.add.text(VIEWPORT.width - 112, 14, "QA", {
+    this.qaButton = this.add.text(VIEWPORT.width - 112, 14, this.test ? `‹ ${this.test.exitLabel}` : "QA", {
       fontFamily: HUD_FONT, fontSize: "18px", color: "#ffffff", backgroundColor: "#245764", padding: { x: 12, y: 10 },
     }).setDepth(DEPTH_HUD + 30).setInteractive({ useHandCursor: true });
+    if (this.test) this.qaButton.setOrigin(1, 0).setX(VIEWPORT.width - 68);
     this.qaButton.on("pointerdown", (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation(); this.openQA();
+      event.stopPropagation();
+      if (this.test) this.test.onExit(); else this.openQA();
     });
     this.input.addPointer(1);
     this.renderFrame(this.frame);
@@ -201,7 +218,8 @@ export class GameScene extends Phaser.Scene {
       const levelId = sessionStorage.getItem("supadude.creator.open");
       if (levelId) { this.openCreator(levelId); return; }
     }
-    if (data.screen === "play") this.beginPlay(this.difficulty, data.practiceBattle);
+    if (this.test) this.beginPlay(this.test.difficulty, this.test.startX === undefined ? undefined : { x: this.test.startX });
+    else if (data.screen === "play") this.beginPlay(this.difficulty, data.practiceBattle ? { battle: data.practiceBattle } : undefined);
     else if (data.screen === "difficulty") this.showDifficultyMenu();
     else this.showMainMenu();
   }
@@ -507,9 +525,9 @@ export class GameScene extends Phaser.Scene {
     return this.add.container(x, y, [background, left, right, hit]).setDepth(DEPTH_HUD + 2).setVisible(false);
   }
 
-  private beginPlay(difficulty: Difficulty, practiceBattle?: string): void {
+  private beginPlay(difficulty: Difficulty, start?: RunnerStart): void {
     this.difficulty = difficulty;
-    this.runner = new Runner(this.level, qaTuning(this.qaSettings, difficulty), practiceBattle);
+    this.runner = new Runner(this.level, this.test ? tuningForDifficulty(difficulty) : qaTuning(this.qaSettings, difficulty), start);
     this.frame = this.runner.step(0, { jumpHeld: false });
     this.playerInput.clearAll();
     this.renderFrame(this.frame);
@@ -528,7 +546,7 @@ export class GameScene extends Phaser.Scene {
       this.playerInput.clearAll();
       this.isPaused = false;
       this.pauseButton?.setVisible(true);
-    }, () => this.scene.restart({ screen: "menu" }));
+    }, this.test?.onExit ?? (() => this.scene.restart({ screen: "menu" })), undefined, this.test?.exitLabel);
   }
 
   private openQA(): void {
@@ -594,7 +612,7 @@ export class GameScene extends Phaser.Scene {
       .text(
         width / 2,
         height / 2 + 6,
-        `${this.published.name}\n${this.difficulty.toUpperCase()} MODE\nAttempts: ${this.frame.attempt}\nTime: ${formatCompletionTime(this.frame.attemptElapsedMs)}\nCoins: ${this.frame.coinsCollected}/${this.level.totalCoins}`,
+        `${(this.test?.level ?? this.published).name}\n${this.difficulty.toUpperCase()} MODE\nAttempts: ${this.frame.attempt}\nTime: ${formatCompletionTime(this.frame.attemptElapsedMs)}\nCoins: ${this.frame.coinsCollected}/${this.level.totalCoins}`,
         {
           fontFamily: HUD_FONT,
           fontSize: "18px",
@@ -606,7 +624,7 @@ export class GameScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
     const prompt = this.add
-      .text(width / 2, height / 2 + 112, "Click, tap, or press any key to play again", {
+      .text(width / 2, height / 2 + 112, `Click, tap, or press any key to ${this.test ? "continue" : "play again"}`, {
         fontFamily: HUD_FONT,
         fontSize: "14px",
         color: "#bae6fd",
@@ -616,6 +634,7 @@ export class GameScene extends Phaser.Scene {
     this.add.container(0, 0, [backdrop, panel, title, result, prompt]).setDepth(DEPTH_HUD + 20);
 
     const restart = (): void => {
+      if (this.test) { this.test.onExit(); return; }
       this.scene.restart({ screen: "menu" });
     };
     const restartFromKey = (event: KeyboardEvent): void => {

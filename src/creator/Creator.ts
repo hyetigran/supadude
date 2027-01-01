@@ -1,4 +1,5 @@
 import type { LevelFile, Part } from "../game/LevelFile";
+import type { Difficulty } from "../game/Difficulty";
 import { VIEWPORT } from "../game/Viewport";
 import { CreatorDocument } from "./CreatorDocument";
 import { addParts, changeParts, moveParts, nextId, removeParts, snapTo, withFinish } from "./edits";
@@ -8,7 +9,7 @@ import { ask } from "./dom";
 import { sameFile, savedFile } from "./levels";
 import { clearWork, writeWork } from "./storage";
 
-export type Tool = "select" | PartKind;
+export type Tool = "select" | "play" | "jump" | PartKind;
 
 export const GRID = 10;
 export const MIN_ZOOM = 0.25;
@@ -25,6 +26,10 @@ export class Creator {
   snap = true;
   /** World x of the left edge, and screen pixels per world pixel. */
   view = { x: -MARGIN_LEFT, zoom: 1 };
+  /** Used for test play and for the jump arc. */
+  difficulty: Difficulty = "normal";
+  /** Takeoff point of the jump arc left on the street. */
+  arcX: number | null = null;
   message = "";
   private readonly listeners = new Set<() => void>();
 
@@ -48,7 +53,7 @@ export class Creator {
   }
 
   /** Changes anything that is not part of the Level, such as the tool or the selection. */
-  set(change: Partial<Pick<Creator, "selection" | "tool" | "snap" | "message">>): void {
+  set(change: Partial<Pick<Creator, "selection" | "tool" | "snap" | "message" | "difficulty" | "arcX">>): void {
     Object.assign(this, change);
     this.notify();
   }

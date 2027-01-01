@@ -34,7 +34,7 @@ export class CreatorPanel {
   private readonly resize: ResizeObserver;
   private readonly stop: () => void;
 
-  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void; showLevels: () => void }) {
+  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void; showLevels: () => void; playFrom: (x: number) => void }) {
     document.body.classList.add("creating");
     document.body.append(this.root);
     const host = document.getElementById("game")!;
@@ -110,14 +110,20 @@ export class CreatorPanel {
     }, icon ? h("img", { src: ART[`../../assets/art/${icon}.png`], alt: "", draggable: false }) : undefined, label);
     this.palette.replaceChildren(
       tool("select", "Select and move (V)"),
+      h("h3", {}, "Test"),
+      tool("play", "Play From Here (P)"),
+      tool("jump", "Jump arc (J)"),
+      h("div", { className: "creator-toggle" }, ...(["normal", "hard"] as const).map((difficulty) => h("button", {
+        type: "button", name: `difficulty-${difficulty}`, "aria-pressed": this.creator.difficulty === difficulty, onclick: () => this.creator.set({ difficulty }),
+      }, difficulty === "normal" ? "Normal" : "Hard"))),
       ...PALETTE.flatMap(([title, kinds]) => [h("h3", {}, title), ...kinds.map((kind) => tool(kind, PART_NAMES[kind], ICONS[kind]))]),
     );
     this.palette.scrollTop = scrollTop;
   }
 
   private renderInspector(): void {
-    const parts = this.creator.selectedParts;
-    this.inspector.replaceChildren(...(parts.length === 1 ? this.partSettings(parts[0]) : this.levelSettings()));
+    const { selectedParts: parts, tool } = this.creator;
+    this.inspector.replaceChildren(...(tool === "play" || tool === "jump" ? this.testSettings(tool) : parts.length === 1 ? this.partSettings(parts[0]) : this.levelSettings()));
   }
 
   private number(label: string, name: string, value: number, min: number, max: number | undefined, change: (value: number) => void): HTMLElement {
@@ -153,8 +159,26 @@ export class CreatorPanel {
       this.choice("Boss Difficulty", "difficulty", part.difficulty, BOSS_DIFFICULTIES.map((difficulty) => [difficulty, capital(difficulty)]), (difficulty) => change({ difficulty })),
     );
     if (isVehicle(part)) rows.push(h("p", {}, "Shown where it will be when Supa Dude reaches it."));
+    const before = part.kind === "robberBattle" ? 200 : 350;
+    rows.push(this.button(part.kind === "robberBattle" ? "Play this fight" : "Play from just before", () => this.actions.playFrom(part.x - before)));
     rows.push(this.button("Delete", () => creator.deleteSelected(), { className: "danger", title: "Delete or Backspace" }));
     return rows;
+  }
+
+  private testSettings(tool: "play" | "jump"): HTMLElement[] {
+    const { creator } = this;
+    const difficulty = creator.difficulty === "normal" ? "Normal" : "Hard";
+    if (tool === "play") return [
+      h("h2", {}, "Play From Here"),
+      h("p", {}, `Click the street to start running there on ${difficulty}. Every retry starts there too, and earlier fights count as won.`),
+      h("p", {}, "If something is in the way, the run starts a little earlier. Press P at any time to play from the pointer."),
+    ];
+    return [
+      h("h2", {}, "Jump arc"),
+      h("p", {}, `Shows one jump on ${difficulty} from the ground, or from the roof of a car under the pointer. Click to leave it on the street while you edit.`),
+      h("p", {}, "Green lands, red crashes, and blue starts a flight."),
+      this.button("Remove the arc", () => creator.set({ arcX: null }), { disabled: creator.arcX === null }),
+    ];
   }
 
   private levelSettings(): HTMLElement[] {

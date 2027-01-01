@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import { levelFromFile } from "../game/LevelFile";
+import type { GameSceneData, TestPlay } from "../scenes/GameScene";
 import { fetchLevels, type StoredLevel } from "./api";
 import { Creator } from "./Creator";
 import { CreatorPanel } from "./CreatorPanel";
@@ -6,6 +8,7 @@ import { CreatorScene } from "./CreatorScene";
 import { ask } from "./dom";
 import { openingFor, savedFile } from "./levels";
 import { LevelList } from "./LevelList";
+import { safeStart } from "./testPlay";
 import { clearWork, readWork, rememberOpen, writeWork } from "./storage";
 
 /** Swaps the game for the Level Creator. Only the local dev server loads this module. */
@@ -17,6 +20,30 @@ export async function openCreator(game: Phaser.Game, levelId: string): Promise<v
     scenes.stop("CreatorScene");
     rememberOpen(null);
     scenes.start("GameScene", { screen: "menu" });
+  };
+
+  const edit = (creator: Creator): void => {
+    if (!scenes.getScene("CreatorScene")) scenes.add("CreatorScene", CreatorScene);
+    const playFrom = (x: number): void => play(creator, safeStart(levelFromFile(creator.file), x, creator.difficulty));
+    scenes.stop("GameScene");
+    scenes.start("CreatorScene", { creator, playFrom });
+    panel = new CreatorPanel(game, creator, {
+      exit: close,
+      showLevels: () => { new LevelList(creator.id, (next) => void open(next)); },
+      playFrom,
+    });
+  };
+
+  /** Plays the Level on screen, then comes back to the same Creator with its view, edits, and undo history. */
+  const play = (creator: Creator, startX: number): void => {
+    panel?.destroy();
+    scenes.stop("CreatorScene");
+    const { name, order, theme } = creator.file;
+    const test: TestPlay = {
+      level: { id: creator.id, name, order, theme, file: creator.file, level: levelFromFile(creator.file) },
+      difficulty: creator.difficulty, startX, exitLabel: "LEVEL CREATOR", onExit: () => edit(creator),
+    };
+    scenes.start("GameScene", { screen: "play", test } satisfies GameSceneData);
   };
 
   const open = async (id: string): Promise<void> => {
@@ -44,14 +71,8 @@ export async function openCreator(game: Phaser.Game, levelId: string): Promise<v
 
     panel?.destroy();
     const creator = new Creator(level.id, work?.file ?? saved, { file: saved, stamp: level.stamp });
-    if (!scenes.getScene("CreatorScene")) scenes.add("CreatorScene", CreatorScene);
-    scenes.stop("GameScene");
-    scenes.start("CreatorScene", { creator });
     rememberOpen(level.id);
-    panel = new CreatorPanel(game, creator, {
-      exit: close,
-      showLevels: () => { new LevelList(creator.id, (next) => void open(next)); },
-    });
+    edit(creator);
   };
   await open(levelId);
 }

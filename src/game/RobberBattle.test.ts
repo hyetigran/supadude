@@ -170,7 +170,7 @@ function tick(runner: Runner, frame: RunnerFrame): RunnerFrame {
 
 describe("arena integration", () => {
   it.each([["half", 0.5], ["late", 0.9]] as const)("starts practice in the %s fight and retries that fight", (id, progress) => {
-    const runner = new Runner(empty, undefined, id);
+    const runner = new Runner(empty, undefined, { battle: id });
     let frame = runner.step(0, { jumpHeld: false });
     expect(frame.progress).toBe(progress);
     expect(frame.distance).toBe(empty.length * progress);
@@ -182,7 +182,7 @@ describe("arena integration", () => {
   });
 
   it("resumes after 90% practice without starting the skipped 50% fight", () => {
-    const runner = new Runner(empty, undefined, "late");
+    const runner = new Runner(empty, undefined, { battle: "late" });
     let frame = runner.step(0, { jumpHeld: false });
     let wins = 0;
     for (let i = 0; i < 120 * 40 && frame.phase !== "complete"; i++) {
