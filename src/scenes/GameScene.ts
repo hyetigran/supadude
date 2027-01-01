@@ -5,8 +5,9 @@ import { CollectibleField } from "../game/CollectibleField";
 import { InputManager } from "../game/InputManager";
 import { KeyboardAdapter } from "../game/KeyboardAdapter";
 import { type Level } from "../game/Level";
-import { defaultQASettings, qaLevel, qaTuning } from "../game/QASettings";
-import { LEVEL } from "../game/PublishedLevels";
+import { defaultQASettings, forNewLevel, qaLevel, qaTuning } from "../game/QASettings";
+import { PUBLISHED_LEVELS, type PublishedLevel } from "../game/PublishedLevels";
+import { LevelSelect } from "./LevelSelect";
 import { BattleField, preloadRobbers } from "../game/BattleField";
 import type { BattleFrame } from "../game/RobberBattle";
 import { QAPanel } from "./QAPanel";
@@ -72,6 +73,12 @@ const PROGRESS_HEIGHT = 7;
 const PAUSE_BUTTON_SIZE = 44;
 const PAUSE_BUTTON_PAD = 12;
 
+interface GameSceneData {
+  /** Opens on the menu by default. */
+  screen?: "menu" | "difficulty" | "play";
+  practiceBattle?: string;
+}
+
 /**
  * Single-plane auto-runner with jumping and optional powered shooting. Runner owns every gameplay decision;
  * this Scene translates keyboard/pointer input into held Jump state and turns
@@ -79,9 +86,12 @@ const PAUSE_BUTTON_PAD = 12;
  */
 export class GameScene extends Phaser.Scene {
   private qaSettings = defaultQASettings();
+  private published: PublishedLevel = PUBLISHED_LEVELS[0];
   private level!: Level;
+  private readonly levelSelect = new LevelSelect();
   private readonly qaPanel = new QAPanel();
   private qaOpen = false;
+  private choosingLevel = false;
   private qaButton?: Phaser.GameObjects.Text;
   private difficulty: Difficulty = "normal";
   private runner!: Runner;
@@ -139,10 +149,10 @@ export class GameScene extends Phaser.Scene {
     preloadRobbers(this);
   }
 
-  create(data: { autoStart?: boolean; practiceBattle?: string } = {}): void {
+  create(data: GameSceneData = {}): void {
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
     this.qaOpen = false;
-    this.level = qaLevel(this.qaSettings);
+    this.level = qaLevel(this.qaSettings, this.published.level);
     this.runner = new Runner(this.level);
     this.frame = this.runner.step(0, { jumpHeld: false });
     this.playerInput = new InputManager();
@@ -202,6 +212,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.pauseOverlay.destroy();
       this.qaPanel.destroy();
+      this.levelSelect.destroy();
       this.keyboardAdapter?.destroy();
       this.touchControls?.destroy();
       this.input.off("pointerdown", this.handlePointerDown);
@@ -209,8 +220,26 @@ export class GameScene extends Phaser.Scene {
       this.input.off("pointerupoutside", this.handlePointerUp);
     });
 
-    if (data.autoStart) this.beginPlay(this.difficulty, data.practiceBattle);
-    else this.pauseOverlay.show("start", (difficulty) => this.beginPlay(difficulty ?? "normal"));
+    if (data.screen === "play") this.beginPlay(this.difficulty, data.practiceBattle);
+    else if (data.screen === "difficulty") this.showDifficultyMenu();
+    else this.showMainMenu();
+  }
+
+  /** Level Select when there is a choice to make, otherwise straight to Normal or Hard. */
+  private showMainMenu(): void {
+    if (PUBLISHED_LEVELS.length < 2) { this.showDifficultyMenu(); return; }
+    this.choosingLevel = true;
+    this.levelSelect.show(PUBLISHED_LEVELS, this.published.id, (published) => {
+      if (published.id !== this.published.id) this.qaSettings = forNewLevel(this.qaSettings);
+      this.published = published;
+      this.scene.restart({ screen: "difficulty" });
+    });
+  }
+
+  private showDifficultyMenu(): void {
+    this.choosingLevel = false;
+    this.pauseOverlay.show("start", (difficulty) => this.beginPlay(difficulty ?? "normal"), undefined,
+      PUBLISHED_LEVELS.length > 1 ? { levelName: this.published.name, onLevels: () => this.showMainMenu() } : undefined);
   }
 
   update(_time: number, delta: number): void {
@@ -535,7 +564,7 @@ export class GameScene extends Phaser.Scene {
       this.playerInput.clearAll();
       this.isPaused = false;
       this.pauseButton?.setVisible(true);
-    }, () => this.scene.restart({ autoStart: false }));
+    }, () => this.scene.restart({ screen: "menu" }));
   }
 
   private openQA(): void {
@@ -546,14 +575,16 @@ export class GameScene extends Phaser.Scene {
     this.isPaused = true;
     this.playerInput.clearAll();
     this.pauseOverlay.destroy();
-    this.qaPanel.show(this.qaSettings, LEVEL.battles ?? [], LEVEL.length, (settings, practiceBattle) => {
+    this.levelSelect.destroy();
+    this.qaPanel.show(this.qaSettings, this.published.level.battles ?? [], this.published.level.length, (settings, practiceBattle) => {
       this.qaSettings = settings;
       this.qaOpen = false;
-      this.scene.restart({ autoStart: true, practiceBattle });
+      this.scene.restart({ screen: "play", practiceBattle });
     }, () => {
       this.qaOpen = false;
       this.playerInput.clearAll();
-      if (wasMenu) this.pauseOverlay.show("start", (difficulty) => this.beginPlay(difficulty ?? "normal"));
+      if (wasMenu && this.choosingLevel) this.showMainMenu();
+      else if (wasMenu) this.showDifficultyMenu();
       else {
         this.isPaused = false;
         if (wasPaused) this.handlePause();
@@ -593,8 +624,8 @@ export class GameScene extends Phaser.Scene {
     const result = this.add
       .text(
         width / 2,
-        height / 2,
-        `${this.difficulty.toUpperCase()} MODE\nAttempts: ${this.frame.attempt}\nTime: ${formatCompletionTime(this.frame.attemptElapsedMs)}\nCoins: ${this.frame.coinsCollected}/${this.level.totalCoins}`,
+        height / 2 + 6,
+        `${this.published.name}\n${this.difficulty.toUpperCase()} MODE\nAttempts: ${this.frame.attempt}\nTime: ${formatCompletionTime(this.frame.attemptElapsedMs)}\nCoins: ${this.frame.coinsCollected}/${this.level.totalCoins}`,
         {
           fontFamily: HUD_FONT,
           fontSize: "18px",
@@ -616,7 +647,7 @@ export class GameScene extends Phaser.Scene {
     this.add.container(0, 0, [backdrop, panel, title, result, prompt]).setDepth(DEPTH_HUD + 20);
 
     const restart = (): void => {
-      this.scene.restart();
+      this.scene.restart({ screen: "menu" });
     };
     const restartFromKey = (event: KeyboardEvent): void => {
       if (event.repeat) return;

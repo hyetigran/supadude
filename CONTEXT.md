@@ -10,7 +10,7 @@ The mechanical reference is classic Geometry Dash cube-mode: fixed side camera, 
 The player-controlled stick-figure superhero: oversized white round head, black stick limbs with plain rounded tips (no feet), red cape. Supa Dude auto-runs continuously using the `mc-run` sprite loop and holds a stride pose while airborne (leaning slightly in flight). The collision box stays a fixed square; the sprite is drawn larger for forgiving play.
 
 **Level**:
-A finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation. The game has one Level today; ADR-0012 plans several.
+A finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation. Each is a JSON file in `src/levels/`, and the game can ship several (ADR-0012).
 _Avoid_: Run, stage, endless mode
 
 **Attempt**:
@@ -91,7 +91,7 @@ QA lists the current Level's battles, and each has a “Go to fight” button. I
 
 ## Level creation (planned, ADR-0012)
 
-Nothing in this section is built yet.
+Parts of this section are still being built.
 
 **Level Creator**:
 The visual tool for making Levels, opened from QA. It exists only when the game runs locally; players never see it.
@@ -120,7 +120,7 @@ _Avoid_: Checkpoint
 A Level's backdrop: Day, Sunset, or Night. It changes scenery arrangement and colors, never collision.
 
 **Level Select**:
-The menu where a player picks any Published Level. All are open from the start.
+The menu where a player picks any Published Level before choosing a Difficulty. All are open from the start. It appears only when there is more than one.
 
 ## Mobile display and controls
 

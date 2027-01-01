@@ -20,7 +20,7 @@ Terminology follows `CONTEXT.md`. Architectural decisions live in `docs/adr/`.
 
 ### 2.2 Neighborhood course and powers
 
-- The Level is fixed and hand-authored. A single Ground plane remains beneath the course.
+- The game ships one or more fixed, hand-authored Levels. With more than one, a Level Select lists them all and every Level is open from the start (ADR-0012). A single Ground plane remains beneath the course.
 - Cars and vans travel on the road, 24 world pixels below the sidewalk, with roofs reachable from the sidewalk and fatal sides/undersides. Rendering and collision share the same deterministic movement function.
 - Bushes and Trash Cans replace geometric spikes. Low Tree branches and Basketball Hoops require staying grounded in the one-button version; each is marked “STAY LOW”.
 - Landing on a blue Flight Trampoline grants four seconds of flight. Hold Jump to rise; release to descend. The HUD shows remaining time. Flight ends into normal gravity and never grants invulnerability.
@@ -47,7 +47,7 @@ Terminology follows `CONTEXT.md`. Architectural decisions live in `docs/adr/`.
 - HUD shows Attempt Count, integer Progress percentage, and Coins collected.
 - A persistent progress bar maps traveled distance to 0–100%.
 - Reaching the finish gate completes the Level and stops simulation.
-- Results show Attempts, Completion Time for the successful Attempt, and Coins collected.
+- Results show the Level name, Attempts, Completion Time for the successful Attempt, and Coins collected.
 
 ### 2.5 Coins
 
@@ -79,7 +79,7 @@ The pause target is at least 44×44 CSS/game pixels. Browser pinch zoom remains 
 - `Runner` is the authoritative pure gameplay module. It owns fixed-step motion, collision, Coins, Crash/retry, Attempt Count, Progress, and completion.
 - Phaser classes render authored Level geometry and shared deterministic Traffic positions and consume `RunnerFrame`; they do not make collision decisions or maintain a second distance clock.
 - Simulation runs at a fixed 120 Hz and clamps unusually long browser frames.
-- The Level remains finite and authored, preserving ADR-0003.
+- Each Level is a validated JSON file in `src/levels/`. Levels remain finite and authored, preserving ADR-0003.
 - Supabase remains the planned Account/Leaderboard backend; it is not required for local gameplay.
 
 ## 6. Explicitly removed by the single-plane pivot

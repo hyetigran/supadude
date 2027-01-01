@@ -8,6 +8,12 @@ const TEXT_RESOLUTION = RENDER_SCALE;
 
 export type PauseOverlayKind = "start" | "pause";
 
+export interface StartMenu {
+  /** Shown in place of the tagline when there are several Levels. */
+  levelName: string;
+  onLevels: () => void;
+}
+
 export interface PauseOverlayCopy {
   title: string;
   subtitle?: string;
@@ -37,11 +43,11 @@ export class PauseOverlay {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  show(kind: PauseOverlayKind, onDismiss: (difficulty?: Difficulty) => void, onMainMenu?: () => void): void {
+  show(kind: PauseOverlayKind, onDismiss: (difficulty?: Difficulty) => void, onMainMenu?: () => void, startMenu?: StartMenu): void {
     this.destroy();
 
     const { width, height } = VIEWPORT;
-    const copy = COPY[kind];
+    const copy = { ...COPY[kind], ...(startMenu && { subtitle: startMenu.levelName }) };
     const panelWidth = kind === "start" ? 520 : 460;
     const panelHeight = kind === "start" ? 302 : 240;
 
@@ -115,8 +121,19 @@ export class PauseOverlay {
         }).setOrigin(0.5);
         children.push(button, labelText);
       }
+      if (startMenu) {
+        const back = this.scene.add.text(width / 2 - panelWidth / 2 + 14, height / 2 - panelHeight / 2 + 14, "‹ LEVELS", {
+          fontFamily: "Arial, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#ffffff",
+          backgroundColor: "#256b78", padding: { x: 12, y: 9 }, resolution: TEXT_RESOLUTION,
+        }).setInteractive({ useHandCursor: true });
+        back.on("pointerdown", (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+          event.stopPropagation(); this.destroy(); startMenu.onLevels();
+        });
+        children.push(back);
+      }
       this.keyboardDismissBound = (event: KeyboardEvent) => {
         if (event.repeat) return;
+        if (startMenu && event.code === "Escape") { this.destroy(); startMenu.onLevels(); return; }
         if (["Space", "Enter", "ArrowUp"].includes(event.code)) choose("normal");
         if (event.code === "KeyH") choose("hard");
       };

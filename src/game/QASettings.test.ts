@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultQASettings, qaLevel, qaTuning } from "./QASettings";
+import { defaultQASettings, forNewLevel, qaLevel, qaTuning } from "./QASettings";
 import { FROZEN_COURSE } from "./testing/frozenCourse";
 import { tuningForDifficulty } from "./Difficulty";
 
@@ -13,6 +13,10 @@ describe("QA settings", () => {
     expect(level.battles?.map(({ x, robberCount }) => [x / level.length, robberCount])).toEqual([[0.5, 2], [0.9, 7]]);
     expect(qaLevel({ ...defaultQASettings(), robberCounts: { "battle-0": 99 } }, FROZEN_COURSE).battles?.[0].robberCount).toBe(50);
     expect(qaLevel({ ...defaultQASettings(), robbers: false }, FROZEN_COURSE).battles).toEqual([]);
+  });
+  it("drops robber counts but keeps other settings when the Level changes", () => {
+    const settings = { ...defaultQASettings(), speed: 0.5, robberCounts: { "battle-1": 7 } };
+    expect(forNewLevel(settings)).toEqual({ ...settings, robberCounts: {} });
   });
   it("keeps each battle's own difficulty unless one is chosen", () => {
     const source = { ...FROZEN_COURSE, battles: [
