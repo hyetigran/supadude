@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { Backdrop } from "../game/Backdrop";
 import { createRobberImage } from "../game/BattleField";
-import type { Part } from "../game/LevelFile";
+import type { LevelTheme, Part } from "../game/LevelFile";
 import { createCoinArt, createFinishArt, createHazardArt, createPowerArt, createSolidArt } from "../game/TrackArt";
 import { RENDER_SCALE, VIEWPORT } from "../game/Viewport";
 import { DEPTH_HUD, DEPTH_TRACK, groundYForViewport } from "../game/VisualScale";
@@ -24,7 +24,8 @@ type Drag =
 /** Draws the Level with the game's own art and turns pointer and key input into edits. */
 export class CreatorScene extends Phaser.Scene {
   private creator!: Creator;
-  private backdrop!: Backdrop;
+  private backdrop?: Backdrop;
+  private theme?: LevelTheme;
   private finish!: Phaser.GameObjects.Container;
   private overlay!: Phaser.GameObjects.Graphics;
   private ghost?: { key: string; object: Phaser.GameObjects.Container };
@@ -41,7 +42,7 @@ export class CreatorScene extends Phaser.Scene {
     this.drag = this.pointer = this.ghost = undefined;
     this.spaceHeld = false;
     this.cameras.main.setOrigin(0, 0);
-    this.backdrop = new Backdrop(this, GROUND_Y, VIEWPORT.width / MIN_ZOOM);
+    this.theme = undefined;
     this.finish = createFinishArt(this, GROUND_Y);
     this.overlay = this.add.graphics().setDepth(DEPTH_HUD);
 
@@ -173,7 +174,12 @@ export class CreatorScene extends Phaser.Scene {
     const { creator } = this;
     const { x, zoom } = creator.view;
     this.cameras.main.setZoom(RENDER_SCALE * zoom).setScroll(x, GROUND_Y - GROUND_Y / zoom);
-    this.backdrop.show(x, creator.viewWidth);
+    if (this.theme !== creator.file.theme) {
+      if (this.theme) this.backdrop?.destroy();
+      this.theme = creator.file.theme;
+      this.backdrop = new Backdrop(this, GROUND_Y, this.theme, VIEWPORT.width / MIN_ZOOM);
+    }
+    this.backdrop!.show(x, creator.viewWidth);
     this.syncParts();
     this.finish.setPosition(finishX(creator.file), this.finish.y);
     this.drawGhost();

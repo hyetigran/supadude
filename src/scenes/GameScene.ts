@@ -149,7 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.reducedMotion =
       typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    this.backdrop = new Backdrop(this, this.groundY);
+    this.backdrop = new Backdrop(this, this.groundY, this.published.theme);
     this.battleField = new BattleField(this, this.groundY);
     this.obstacleField = new ObstacleField(this, this.groundY, CHARACTER_X, this.level);
     this.collectibleField = new CollectibleField(this, this.groundY, CHARACTER_X, this.level.coins, this.reducedMotion);

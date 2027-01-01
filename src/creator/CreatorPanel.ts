@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
-import { BOSS_DIFFICULTIES, CAR_POWERS, UNITS, type Part } from "../game/LevelFile";
+import { BOSS_DIFFICULTIES, CAR_POWERS, LEVEL_THEMES, UNITS, type Part } from "../game/LevelFile";
 import { MAX_ROBBERS } from "../game/RobberBattle";
+import { THEMES } from "../game/Themes";
 import { VIEWPORT } from "../game/Viewport";
 import type { Creator, Tool } from "./Creator";
 import { h } from "./dom";
@@ -168,6 +169,7 @@ export class CreatorPanel {
         if (name) creator.edit((current) => withSettings(current, { name }));
         else input.value = file.name;
       } })),
+      this.choice("Theme", "theme", file.theme, LEVEL_THEMES.map((theme) => [theme, THEMES[theme].label]), (theme) => creator.edit((current) => withSettings(current, { theme }))),
       h("p", {}, `${file.parts.length} ${file.parts.length === 1 ? "Part" : "Parts"} · ${Math.round(finish / 260)} seconds on Normal`),
       h("h3", {}, "Finish line"),
       h("p", {}, file.finishX === undefined ? "Automatic: 360 px after the last Part. Drag the gate to move it further out." : `Set by hand at ${finish} px.`),
