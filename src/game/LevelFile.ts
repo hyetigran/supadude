@@ -10,9 +10,9 @@ export const FINISH_CLEARANCE = 360;
 
 type GroundHazard = Extract<HazardKind, "bush" | "trashCan" | "fireHydrant" | "constructionPit" | "fallenTree">;
 type OverheadHazard = Extract<HazardKind, "tree" | "basketballHoop">;
-const CAR_POWERS = ["none", "fire", "water", "electricity"] as const satisfies readonly ("none" | CarPower)[];
-const BOSS_DIFFICULTIES = ["easy", "medium"] as const satisfies readonly BossDifficulty[];
-const UNITS = [1, 2, 3] as const;
+export const CAR_POWERS = ["none", "fire", "water", "electricity"] as const satisfies readonly ("none" | CarPower)[];
+export const BOSS_DIFFICULTIES = ["easy", "medium"] as const satisfies readonly BossDifficulty[];
+export const UNITS = [1, 2, 3] as const;
 
 const GROUND_UNIT_WIDTH = 30;
 const GROUND_HEIGHT = 30;
@@ -21,7 +21,7 @@ const OVERHEAD_SIZE = { bottom: 44, width: 110, height: 92 } as const;
 /** Every car and van is one standard size, matching its art's natural proportions. */
 const VEHICLE_SIZE = { car: { width: 96, height: 48 }, van: { width: 128, height: 72 } } as const;
 const POWER_WIDTH = 64;
-const FLIGHT_PAD_ALTITUDE = 12;
+export const FLIGHT_PAD_ALTITUDE = 12;
 
 interface PartBase {
   id: string;
@@ -103,7 +103,8 @@ function checkFields(where: string, value: Fields, checks: Record<string, Check>
   return problems;
 }
 
-function partWidth(part: Part): number {
+/** Width the Part's collision or trigger takes up on the street. */
+export function partWidth(part: Part): number {
   switch (part.kind) {
     case "car": case "van": return VEHICLE_SIZE[part.kind].width;
     case "tree": case "basketballHoop": return OVERHEAD_SIZE.width;
@@ -187,4 +188,14 @@ export function levelFromFile(file: LevelFile): Level {
 
 export function loadLevel(data: unknown, source: string): Level {
   return levelFromFile(parseLevelFile(data, source));
+}
+
+/** One Part per line, in street order, so a saved Level reads well in a git diff. */
+export function serializeLevelFile(file: LevelFile): string {
+  const { parts, ...settings } = file;
+  const line = (value: object): string => `{ ${Object.entries(value).map(([key, field]) => `${JSON.stringify(key)}: ${JSON.stringify(field)}`).join(", ")} }`;
+  const head = Object.entries(settings).filter(([, field]) => field !== undefined)
+    .map(([key, field]) => `  ${JSON.stringify(key)}: ${JSON.stringify(field)},\n`).join("");
+  const rows = [...parts].sort((a, b) => a.x - b.x).map((part) => `    ${line(part)}`).join(",\n");
+  return `{\n${head}  "parts": [${rows ? `\n${rows}\n  ` : ""}]\n}\n`;
 }

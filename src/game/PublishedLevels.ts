@@ -1,5 +1,5 @@
 import type { Level } from "./Level";
-import { levelFromFile, parseLevelFile, type LevelTheme } from "./LevelFile";
+import { levelFromFile, parseLevelFile, type LevelFile, type LevelTheme } from "./LevelFile";
 
 /** A Level players can pick. */
 export interface PublishedLevel {
@@ -9,6 +9,7 @@ export interface PublishedLevel {
   order: number;
   theme: LevelTheme;
   level: Level;
+  file: LevelFile;
 }
 
 /** Checks each file and sorts by the order the Level Select shows. */
@@ -16,7 +17,7 @@ export function readPublishedLevels(files: Readonly<Record<string, unknown>>): P
   return Object.entries(files).map(([path, data]) => {
     const fileName = path.split("/").pop()!;
     const file = parseLevelFile(data, fileName);
-    return { id: fileName.replace(/\.json$/, ""), name: file.name, order: file.order, theme: file.theme, level: levelFromFile(file) };
+    return { id: fileName.replace(/\.json$/, ""), name: file.name, order: file.order, theme: file.theme, level: levelFromFile(file), file };
   }).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
 

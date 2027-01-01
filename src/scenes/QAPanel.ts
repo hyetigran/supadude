@@ -9,6 +9,7 @@ export class QAPanel {
   show(
     settings: QASettings, battles: NonNullable<Level["battles"]>, length: number,
     apply: (settings: QASettings, battleId?: string) => void, cancel: () => void,
+    openCreator?: () => void,
   ): void {
     this.destroy();
     const dialog = document.createElement("dialog");
@@ -17,6 +18,7 @@ export class QAPanel {
     dialog.innerHTML = `<form method="dialog">
       <h2 style="margin:0 0 8px">QA · Gameplay settings</h2>
       <p style="color:#cbd5e1;line-height:1.4">The game is paused. Apply restarts the level. Settings last until you reload. Extreme settings may make the course impossible.</p>
+      ${import.meta.env.DEV && openCreator ? '<p><button type="button" data-creator>Open Level Creator</button></p>' : ""}
       <fieldset style="margin:18px 0;padding:12px"><legend>Robber Battles in this Level</legend>
         <p style="color:#cbd5e1;font-size:14px">Set each fight from 1 to ${MAX_ROBBERS} robbers. Going to a fight applies these settings, turns battles on, and starts it immediately.</p>
         <div data-battles></div>
@@ -81,7 +83,8 @@ export class QAPanel {
     checkbox("[data-powers]", "flightPads", "Flight trampolines", settings.flightPads);
     checkbox("[data-powers]", "jumpOrbs", "Jump orbs", settings.jumpOrbs);
     for (const button of dialog.querySelectorAll("button")) button.style.cssText = "padding:12px 16px;border:1px solid #6cbac7;border-radius:6px;background:#245764;color:white;font:inherit;cursor:pointer";
-    dialog.querySelector("[data-reset]")!.addEventListener("click", () => this.show(defaultQASettings(), battles, length, apply, cancel));
+    dialog.querySelector("[data-reset]")!.addEventListener("click", () => this.show(defaultQASettings(), battles, length, apply, cancel, openCreator));
+    dialog.querySelector("[data-creator]")?.addEventListener("click", () => { this.destroy(); openCreator!(); });
     dialog.addEventListener("close", () => {
       const battleId = battles.find(({ id }) => dialog.returnValue === `battle:${id}`)?.id;
       if (dialog.returnValue !== "apply" && !battleId) { this.destroy(); cancel(); return; }

@@ -31,6 +31,13 @@ export function preloadRobbers(scene: Phaser.Scene): void {
   scene.load.image(BAG_TEXTURE, bagUrl);
 }
 
+/** A standing robber facing left, for showing where a battle is. */
+export function createRobberImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
+  const { key, meta } = SHEETS.walk;
+  return scene.add.image(0, 0, key, 0).setOrigin(meta.anchors.torsoX / meta.sheet.frameW, meta.anchors.groundY / meta.sheet.frameH)
+    .setScale(-ROBBER_SCALE, ROBBER_SCALE);
+}
+
 export class BattleField {
   private readonly graphics: Phaser.GameObjects.Graphics;
   /** Pools, one entry per robber or thrown bag, reused between fights. */

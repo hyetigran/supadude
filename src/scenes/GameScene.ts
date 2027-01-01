@@ -14,17 +14,15 @@ import { QAPanel } from "./QAPanel";
 import { ObstacleField } from "../game/ObstacleField";
 import { preloadTraffic } from "../game/TrafficArt";
 import { preloadObjects } from "../game/ObjectArt";
-import { CONTACT_SHADOW_KEY, SceneryLayer, preloadScenery } from "../game/SceneryArt";
-import { cloudStrip, streetStrip } from "../game/SceneryFit";
+import { Backdrop } from "../game/Backdrop";
+import { CONTACT_SHADOW_KEY, preloadScenery } from "../game/SceneryArt";
 import contactShadowMeta from "../../assets/art/scenery/contact-shadow.json";
 import { type Difficulty } from "../game/Difficulty";
 import { Runner, type RunnerEvent, type RunnerFrame } from "../game/Runner";
 import { Sfx } from "../game/Sfx";
 import {
-  DEPTH_BACKGROUND,
   DEPTH_HUD,
   DEPTH_PLAYER,
-  DEPTH_SCENERY,
   PLAYER_SHADOW_HEIGHT,
   PLAYER_SHADOW_WIDTH,
   PLAYER_SIZE,
@@ -45,18 +43,6 @@ const HERO_CELL_DISPLAY_HEIGHT = 82;
 const HERO_AIR_FRAME = 0;
 /** Closest run frame to standing; held while he is still in a battle, until mc-idle exists. */
 const HERO_STAND_FRAME = 6;
-const BACKGROUND_TEXTURE = "neighborhood-road";
-/** Houses sit in the grass verge, this far above the ground line. */
-const SCENERY_BASE_OFFSET = 29;
-/**
- * Scroll speed of each backdrop layer relative to the road. The houses sit just across a flat-coloured
- * lawn, so they move at half speed; the curb is the only seam between speeds. Clouds drift far behind.
- */
-const STREET_PARALLAX = 0.5;
-const CLOUD_PARALLAX = 0.08;
-const TEXTURE_WIDTH = 960;
-
-const SKY_COLOR = 0xd7eaf0;
 const TRACK_EDGE_COLOR = 0xf4c76b;
 const PLAYER_OUTLINE_COLOR = 0xf8fafc;
 /** The contact-shadow art is opaque; this is the strength the old flat ellipse had. */
@@ -106,9 +92,7 @@ export class GameScene extends Phaser.Scene {
   private fx!: Fx;
   private readonly sfx = new Sfx();
 
-  private background?: Phaser.GameObjects.TileSprite;
-  private scenery?: SceneryLayer;
-  private clouds?: SceneryLayer;
+  private backdrop!: Backdrop;
   private player?: Phaser.GameObjects.Container;
   private heroSprite?: Phaser.GameObjects.Sprite;
   private powerAura?: Phaser.GameObjects.Arc;
@@ -165,15 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.reducedMotion =
       typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    this.createBackgroundTexture();
-    this.background = this.add
-      .tileSprite(0, 0, VIEWPORT.width, VIEWPORT.height, BACKGROUND_TEXTURE)
-      .setOrigin(0, 0)
-      .setDepth(DEPTH_BACKGROUND);
-    const sceneryGroundY = this.groundY - SCENERY_BASE_OFFSET;
-    this.clouds = new SceneryLayer(this, cloudStrip(), "scenery-clouds", sceneryGroundY, DEPTH_SCENERY);
-    this.scenery = new SceneryLayer(this, streetStrip(), "scenery-street", sceneryGroundY, DEPTH_SCENERY);
-
+    this.backdrop = new Backdrop(this, this.groundY);
     this.battleField = new BattleField(this, this.groundY);
     this.obstacleField = new ObstacleField(this, this.groundY, CHARACTER_X, this.level);
     this.collectibleField = new CollectibleField(this, this.groundY, CHARACTER_X, this.level.coins, this.reducedMotion);
@@ -407,28 +383,11 @@ export class GameScene extends Phaser.Scene {
         .setVisible(playerVisible);
     }
 
-    if (this.background) this.background.tilePositionX = frame.renderDistance;
-    this.scenery?.setScroll(frame.renderDistance * (this.reducedMotion ? 1 : STREET_PARALLAX));
-    this.clouds?.setScroll(frame.renderDistance * (this.reducedMotion ? 1 : CLOUD_PARALLAX));
+    this.backdrop.scroll(frame.renderDistance, !this.reducedMotion);
     this.obstacleField.render(frame);
     this.collectibleField.render(frame.renderDistance, !frame.battle);
     this.battleField.render(frame.battle, frame.carPower, frame.phase === "dead");
     this.updateHud(frame);
-  }
-
-  private createBackgroundTexture(): void {
-    if (this.textures.exists(BACKGROUND_TEXTURE)) return;
-    const g = this.add.graphics();
-    g.fillStyle(SKY_COLOR); g.fillRect(0, 0, TEXTURE_WIDTH, VIEWPORT.height);
-    g.fillStyle(0xa8c58b); g.fillRect(0, this.groundY - 35, TEXTURE_WIDTH, 35);
-    g.fillStyle(0xc8c2af); g.fillRect(0, this.groundY - 14, TEXTURE_WIDTH, 14);
-    g.fillStyle(0x58636c); g.fillRect(0, this.groundY, TEXTURE_WIDTH, VIEWPORT.height - this.groundY);
-    g.fillStyle(0xf2e2b8); g.fillRect(0, this.groundY, TEXTURE_WIDTH, 4);
-    g.lineStyle(1, 0x9d998c);
-    for (let x = 0; x < TEXTURE_WIDTH; x += 64) g.lineBetween(x, this.groundY - 14, x + 10, this.groundY);
-    g.fillStyle(0xecc46a);
-    for (let x = 0; x < TEXTURE_WIDTH; x += 120) g.fillRoundedRect(x, this.groundY + 46, 62, 3, 1);
-    g.generateTexture(BACKGROUND_TEXTURE, TEXTURE_WIDTH, VIEWPORT.height); g.destroy();
   }
 
   /**
@@ -589,7 +548,8 @@ export class GameScene extends Phaser.Scene {
         this.isPaused = false;
         if (wasPaused) this.handlePause();
       }
-    });
+    // Production builds drop this branch and the whole Level Creator with it.
+    }, import.meta.env.DEV ? () => { void import("../creator/openCreator").then(({ openCreator }) => openCreator(this.game, this.published.id)); } : undefined);
   }
 
   private completeLevel(): void {
