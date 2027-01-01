@@ -2,15 +2,15 @@ import type { LevelFile, Part } from "../game/LevelFile";
 import type { Difficulty } from "../game/Difficulty";
 import { VIEWPORT } from "../game/Viewport";
 import { CreatorDocument } from "./CreatorDocument";
-import { addParts, changeParts, moveParts, nextId, removeParts, snapTo, withFinish } from "./edits";
+import { addParts, changeParts, copyParts, insertSpace, moveParts, nextId, removeParts, removeSpace, snapTo, span, withFinish } from "./edits";
 import { finishX, newPart, type PartKind } from "./parts";
 import { ApiError, fetchLevels, publishLevel, saveDraft } from "./api";
 import { ask } from "./dom";
 import { sameFile, savedFile } from "./levels";
 import { gameplayFingerprint, missingRuns, runsIn, withRuns, type QualifyingRun } from "./qualifying";
-import { clearWork, writeWork } from "./storage";
+import { clearWork, readClipboard, writeClipboard, writeWork } from "./storage";
 
-export type Tool = "select" | "play" | "jump" | PartKind;
+export type Tool = "select" | "play" | "jump" | "space" | PartKind;
 
 export const GRID = 10;
 export const MIN_ZOOM = 0.25;
@@ -18,6 +18,8 @@ export const MAX_ZOOM = 2;
 /** Street shown before the start and after the finish. */
 const MARGIN_LEFT = 120;
 const MARGIN_RIGHT = 1_200;
+
+export const countParts = (count: number): string => `${count} ${count === 1 ? "Part" : "Parts"}`;
 
 /** Everything the Level Creator knows. The scene draws it, the panel controls it, and it outlives both. */
 export class Creator {
@@ -31,6 +33,9 @@ export class Creator {
   difficulty: Difficulty = "normal";
   /** Takeoff point of the jump arc left on the street. */
   arcX: number | null = null;
+  /** Where space is added or removed, and how much. */
+  spaceX: number | null = null;
+  spaceAmount = 200;
   message = "";
   private readonly listeners = new Set<() => void>();
 
@@ -71,7 +76,7 @@ export class Creator {
   }
 
   /** Changes anything that is not part of the Level, such as the tool or the selection. */
-  set(change: Partial<Pick<Creator, "selection" | "tool" | "snap" | "message" | "difficulty" | "arcX">>): void {
+  set(change: Partial<Pick<Creator, "selection" | "tool" | "snap" | "message" | "difficulty" | "arcX" | "spaceX" | "spaceAmount">>): void {
     Object.assign(this, change);
     this.notify();
   }
@@ -97,6 +102,48 @@ export class Creator {
 
   deleteSelected(): void {
     this.edit((file) => removeParts(file, this.selection), new Set());
+  }
+
+  copySelected(): void {
+    if (this.selection.size === 0) return;
+    writeClipboard(this.selectedParts);
+    this.set({ message: `Copied ${countParts(this.selection.size)}` });
+  }
+
+  cutSelected(): void { this.copySelected(); this.deleteSelected(); }
+
+  /** Puts copied Parts down with their first edge at `x`. */
+  paste(x: number): void {
+    const parts = readClipboard();
+    if (parts.length === 0) { this.set({ message: "Nothing to paste" }); return; }
+    this.addCopies(parts, snapTo(x - span(parts).left, this.grid));
+  }
+
+  /** Puts a copy right after the selection. */
+  duplicateSelected(): void {
+    const parts = this.selectedParts;
+    if (parts.length === 0) return;
+    const { left, right } = span(parts);
+    this.addCopies(parts, Math.ceil((right - left) / GRID) * GRID);
+  }
+
+  private addCopies(parts: readonly Part[], dx: number): void {
+    const copies = copyParts(this.file, parts, dx);
+    this.edit((file) => addParts(file, copies), new Set(copies.map(({ id }) => id)));
+  }
+
+  selectAll(): void { this.set({ selection: new Set(this.file.parts.map(({ id }) => id)), tool: "select" }); }
+
+  insertSpace(): void {
+    if (this.spaceX === null) return;
+    const { spaceX, spaceAmount } = this;
+    this.edit((file) => insertSpace(file, spaceX, spaceAmount));
+  }
+
+  removeSpace(): void {
+    if (this.spaceX === null) return;
+    const { spaceX, spaceAmount } = this;
+    this.edit((file) => removeSpace(file, spaceX, spaceAmount));
   }
 
   /** `anchor` is the Part under the cursor: it lands on the grid and the rest keep their spacing. */

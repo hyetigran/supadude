@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import level1 from "../levels/level-1.json?raw";
 import { parseLevelFile, serializeLevelFile, type LevelFile, type Part } from "../game/LevelFile";
 import { CreatorDocument } from "./CreatorDocument";
-import { addParts, changeParts, moveParts, nextId, removeParts, snapTo, withFinish, withSettings } from "./edits";
+import { addParts, changeParts, copyParts, insertSpace, moveParts, nextId, removeParts, removeSpace, snapTo, withFinish, withSettings } from "./edits";
 import { PALETTE, newPart, partAt, partEvents } from "./parts";
 
 const bush: Part = { id: "bush-1", kind: "bush", x: 600, units: 2 };
@@ -94,6 +94,54 @@ describe("undo history", () => {
     doc.cancelPreview();
     expect(doc.file).toBe(file);
     expect(doc.apply((current) => current)).toBe(false);
+    expect(doc.canUndo).toBe(false);
+  });
+});
+
+describe("whole sections", () => {
+  const fight: Part = { id: "robberBattle-1", kind: "robberBattle", x: 1_000, robberCount: 2, difficulty: "easy" };
+  const long: LevelFile = { ...file, finishX: 3_000, parts: [bush, coin, fight] };
+  const xs = ({ parts }: LevelFile) => parts.map(({ x }) => x);
+
+  it("moves a group as one, stopping together at the start, the ceiling, and the ground", () => {
+    expect(xs(moveParts(file, ids("bush-1", "coin-1"), -5_000, 0))).toEqual([30, 130]);
+    const coins: LevelFile = { ...file, parts: [coin, { ...coin, id: "coin-2", altitude: 200 }] };
+    const altitudes = (moved: LevelFile) => moved.parts.map((part) => "altitude" in part ? part.altitude : null);
+    expect(altitudes(moveParts(coins, ids("coin-1", "coin-2"), 0, 999))).toEqual([152, 262]);
+    expect(altitudes(moveParts(coins, ids("coin-1", "coin-2"), 0, -999))).toEqual([10, 120]);
+  });
+
+  it("copies with new ids and the same spacing, also into another Level", () => {
+    const copies = copyParts(long, [bush, coin, { ...coin, id: "x", x: 720 }], 500);
+    expect(copies.map(({ id, x }) => [id, x])).toEqual([["bush-2", 1_100], ["coin-2", 1_200], ["coin-3", 1_220]]);
+    expect(copyParts({ ...file, parts: [] }, [bush], 0)[0].id).toBe("bush-1");
+    expect(copyParts(file, [bush, coin], -5_000).map(({ x }) => x)).toEqual([30, 130]);
+    expect(() => parseLevelFile(addParts(long, copies), "test")).not.toThrow();
+  });
+
+  it("inserts space before everything after a point", () => {
+    const wider = insertSpace(long, 650, 200);
+    expect(xs(wider)).toEqual([600, 900, 1_200]);
+    expect(wider.finishX).toBe(3_200);
+    expect(insertSpace(file, 5_000, 200)).toBe(file);
+  });
+
+  it("removes empty space, and refuses when a Part is in it", () => {
+    const shorter = removeSpace(long, 740, 200);
+    expect(xs(shorter)).toEqual([600, 700, 800]);
+    expect(shorter.finishX).toBe(2_800);
+    expect(removeSpace(long, 620, 200)).toBe(long);
+    expect(removeSpace(long, 740, 300)).toBe(long);
+    expect(xs(removeSpace(insertSpace(long, 650, 200), 650, 200))).toEqual(xs(long));
+  });
+
+  it("makes each one undo step", () => {
+    const doc = new CreatorDocument(long);
+    doc.apply((current) => insertSpace(current, 650, 200));
+    doc.apply((current) => addParts(current, copyParts(current, [bush, coin], 500)));
+    doc.undo();
+    doc.undo();
+    expect(doc.file).toBe(long);
     expect(doc.canUndo).toBe(false);
   });
 });

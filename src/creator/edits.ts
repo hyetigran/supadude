@@ -1,5 +1,5 @@
 import { automaticFinishX, partWidth, type LevelFile, type Part } from "../game/LevelFile";
-import { MAX_ALTITUDE, hasAltitude, type PartKind } from "./parts";
+import { MAX_ALTITUDE, hasAltitude, partBox, type PartKind } from "./parts";
 
 /** Every edit returns a new file, or the same one when nothing changed, so history can compare by identity. */
 
@@ -58,14 +58,55 @@ export function changeParts(file: LevelFile, ids: ReadonlySet<string>, change: (
   return changed ? settled({ ...file, parts }) : file;
 }
 
-/** Moves Parts together. The group stops as one at the start of the street, so spacing never changes. */
+/** The move closest to the one asked for that keeps every Part on the street and within reach. */
+function limitMove(parts: readonly Part[], dx: number, dAltitude: number): { dx: number; dAltitude: number } {
+  const x = parts.reduce((most, part) => Math.max(most, clampPart({ ...part, x: part.x + dx }).x - part.x), dx);
+  const heights = parts.filter(hasAltitude).map(({ altitude }) => altitude);
+  const altitude = heights.length === 0 ? 0 : Math.min(MAX_ALTITUDE - Math.max(...heights), Math.max(10 - Math.min(...heights), dAltitude));
+  return { dx: x, dAltitude: altitude };
+}
+
+/** Moves Parts together. The group stops as one at any limit, so spacing never changes. */
 export function moveParts(file: LevelFile, ids: ReadonlySet<string>, dx: number, dAltitude: number): LevelFile {
-  const moving = file.parts.filter(({ id }) => ids.has(id));
-  const limited = moving.reduce((most, part) => Math.max(most, clampPart({ ...part, x: part.x + dx }).x - part.x), dx);
+  const limited = limitMove(file.parts.filter(({ id }) => ids.has(id)), dx, dAltitude);
   return changeParts(file, ids, (part) => {
-    const moved = { ...part, x: part.x + limited };
-    return hasAltitude(moved) ? { ...moved, altitude: moved.altitude + dAltitude } : moved;
+    const moved = { ...part, x: part.x + limited.dx };
+    return hasAltitude(moved) ? { ...moved, altitude: moved.altitude + limited.dAltitude } : moved;
   });
+}
+
+/** The street a group covers, from its first edge to its last. */
+export function span(parts: readonly Part[]): { left: number; right: number } {
+  const boxes = parts.map(partBox);
+  return { left: Math.min(...boxes.map(({ left }) => left)), right: Math.max(...boxes.map(({ right }) => right)) };
+}
+
+/** Copies for `file`, shifted together and with ids it does not use yet. */
+export function copyParts(file: LevelFile, parts: readonly Part[], dx: number): Part[] {
+  const limited = limitMove(parts, dx, 0);
+  const copies: Part[] = [];
+  for (const part of parts) copies.push({ ...part, id: nextId([...file.parts, ...copies], part.kind), x: part.x + limited.dx });
+  return copies;
+}
+
+/** Shifts everything at or after `x`, including battles and a finish line set by hand. */
+function shiftAfter(file: LevelFile, x: number, amount: number): LevelFile {
+  const ids = new Set(file.parts.filter((part) => part.x >= x).map(({ id }) => id));
+  const movesFinish = file.finishX !== undefined && file.finishX >= x;
+  if (ids.size === 0 && !movesFinish) return file;
+  const parts = file.parts.map((part) => ids.has(part.id) ? { ...part, x: part.x + amount } : part);
+  return settled(movesFinish ? { ...file, finishX: file.finishX! + amount, parts } : { ...file, parts });
+}
+
+export const insertSpace = (file: LevelFile, x: number, amount: number): LevelFile => shiftAfter(file, x, amount);
+
+export const partsInside = (file: LevelFile, left: number, right: number): Part[] =>
+  file.parts.filter((part) => { const box = partBox(part); return box.right > left && box.left < right; });
+
+/** Closes the stretch from `x`. Returns the same file when a Part is in it. */
+export function removeSpace(file: LevelFile, x: number, amount: number): LevelFile {
+  if (partsInside(file, x, x + amount).length > 0) return file;
+  return shiftAfter(file, x, -amount);
 }
 
 export const snapTo = (value: number, grid: number): number => grid > 0 ? Math.round(value / grid) * grid : Math.round(value);

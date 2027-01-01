@@ -1,4 +1,4 @@
-import { parseLevelFile, type LevelFile } from "../game/LevelFile";
+import { parseLevelFile, type LevelFile, type Part } from "../game/LevelFile";
 
 import type { QualifyingRun } from "./qualifying";
 
@@ -30,6 +30,20 @@ export function readWork(id: string): Work | undefined {
 /** Returns false when the browser refuses, so the Creator can warn that work is not being kept. */
 export function writeWork(id: string, work: Work): boolean {
   try { localStorage.setItem(KEY + id, JSON.stringify(work)); return true; } catch { return false; }
+}
+
+const CLIPBOARD_KEY = "supadude.creator.clipboard";
+
+/** Kept in the browser, so Parts can be pasted into another Level. */
+export function writeClipboard(parts: readonly Part[]): void {
+  try { localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(parts)); } catch { /* copying is not worth an error */ }
+}
+
+export function readClipboard(): readonly Part[] {
+  try {
+    const parts: unknown = JSON.parse(localStorage.getItem(CLIPBOARD_KEY) ?? "[]");
+    return parseLevelFile({ formatVersion: 1, name: "clipboard", order: 1, theme: "day", parts }, "clipboard").parts;
+  } catch { return []; }
 }
 
 export function rememberOpen(id: string | null): void {

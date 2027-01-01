@@ -7,8 +7,9 @@ import { RUNNER_TUNING } from "../game/Runner";
 import { RENDER_SCALE, VIEWPORT } from "../game/Viewport";
 import { DEPTH_HUD, DEPTH_TRACK, groundYForViewport } from "../game/VisualScale";
 import { MIN_ZOOM, type Creator } from "./Creator";
+import { snapTo } from "./edits";
 import { jumpArc, type ArcEnd } from "./testPlay";
-import { finishX, newPart, partAt, partBox, partEvents } from "./parts";
+import { finishX, newPart, partAt, partBox, partEvents, type Box } from "./parts";
 
 const GROUND_Y = groundYForViewport(VIEWPORT.height);
 /** Screen pixels the pointer moves along an axis before a drag affects it, so a click never nudges a Part. */
@@ -18,11 +19,18 @@ const HOVER_COLOR = 0x0f172a;
 const FINISH_HALF_WIDTH = 50;
 const ARC_COLORS: Record<ArcEnd, number> = { landed: 0x15803d, crashed: 0xdc2626, flying: 0x0284c7, other: 0x15803d };
 
+const SPACE_COLOR = 0x7c3aed;
+
 type Point = { x: number; altitude: number };
 type Drag =
   | { type: "pan"; clientX: number; viewX: number }
   | { type: "finish"; from: Point; x: number }
+  | { type: "box"; from: Point; to: Point; keep: ReadonlySet<string> }
   | { type: "parts"; from: Point; anchor: Part; clientX: number; clientY: number; movedX: boolean; movedY: boolean };
+
+const boxBetween = (a: Point, b: Point): Box => ({
+  left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), bottom: Math.min(a.altitude, b.altitude), top: Math.max(a.altitude, b.altitude),
+});
 
 /** Draws the Level with the game's own art and turns pointer and key input into edits. */
 export class CreatorScene extends Phaser.Scene {
@@ -100,18 +108,27 @@ export class CreatorScene extends Phaser.Scene {
     const { tool } = this.creator;
     if (tool === "play") { this.playFrom(point.x); return; }
     if (tool === "jump") { this.creator.set({ arcX: Math.max(0, Math.round(point.x)) }); return; }
+    if (tool === "space") { this.creator.set({ spaceX: Math.max(0, snapTo(point.x, this.creator.grid)) }); return; }
     if (tool !== "select") {
       this.creator.place(tool, point.x, point.altitude);
       return;
     }
     const part = this.partUnder(point);
+    const { selection } = this.creator;
+    if (part && event.shiftKey) {
+      const next = new Set(selection);
+      if (!next.delete(part.id)) next.add(part.id);
+      this.creator.set({ selection: next });
+      return;
+    }
     if (part) {
       if (!this.creator.selection.has(part.id)) this.creator.set({ selection: new Set([part.id]) });
       this.drag = { type: "parts", from: point, anchor: part, clientX: event.clientX, clientY: event.clientY, movedX: false, movedY: false };
       return;
     }
-    if (this.overFinish(point)) this.drag = { type: "finish", from: point, x: finishX(this.creator.file) };
-    this.creator.set({ selection: new Set() });
+    const keep: ReadonlySet<string> = event.shiftKey ? selection : new Set();
+    this.drag = this.overFinish(point) ? { type: "finish", from: point, x: finishX(this.creator.file) } : { type: "box", from: point, to: point, keep };
+    this.creator.set({ selection: keep });
   }
 
   private pointerMove(event: PointerEvent): void {
@@ -123,6 +140,14 @@ export class CreatorScene extends Phaser.Scene {
       this.creator.setView(drag.viewX - (event.clientX - drag.clientX) * scale);
     } else if (drag?.type === "finish") {
       this.creator.dragFinish(drag.x + point.x - drag.from.x, snap);
+    } else if (drag?.type === "box") {
+      drag.to = point;
+      const area = boxBetween(drag.from, point);
+      const inside = this.creator.file.parts.filter((part) => {
+        const box = partBox(part);
+        return box.right > area.left && box.left < area.right && box.top > area.bottom && box.bottom < area.top;
+      });
+      this.creator.set({ selection: new Set([...drag.keep, ...inside.map(({ id }) => id)]) });
     } else if (drag?.type === "parts") {
       drag.movedX ||= Math.abs(event.clientX - drag.clientX) >= DRAG_THRESHOLD;
       drag.movedY ||= Math.abs(event.clientY - drag.clientY) >= DRAG_THRESHOLD;
@@ -134,6 +159,7 @@ export class CreatorScene extends Phaser.Scene {
     const { drag } = this;
     this.drag = undefined;
     if (drag?.type === "parts" || drag?.type === "finish") this.creator.endDrag();
+    else this.draw();
   }
 
   private cancelDrag(): void {
@@ -158,6 +184,11 @@ export class CreatorScene extends Phaser.Scene {
     if (command && event.code === "KeyZ") return act(() => event.shiftKey ? creator.redo() : creator.undo());
     if (command && event.code === "KeyY") return act(() => creator.redo());
     if (command && event.code === "KeyS") return act(() => void creator.save());
+    if (command && event.code === "KeyA") return act(() => creator.selectAll());
+    if (command && event.code === "KeyC") return act(() => creator.copySelected());
+    if (command && event.code === "KeyX") return act(() => creator.cutSelected());
+    if (command && event.code === "KeyD") return act(() => creator.duplicateSelected());
+    if (command && event.code === "KeyV") return act(() => creator.paste(this.pointer?.x ?? creator.view.x + creator.viewWidth / 2));
     if (command) return;
     switch (event.code) {
       // A focused button still gets its own Space press.
@@ -240,7 +271,7 @@ export class CreatorScene extends Phaser.Scene {
   /** A see-through preview of the Part about to be placed. */
   private drawGhost(): void {
     const { tool, grid } = this.creator;
-    if (tool === "select" || tool === "play" || tool === "jump" || !this.pointer || this.drag) { this.ghost?.object.setVisible(false); return; }
+    if (tool === "select" || tool === "play" || tool === "jump" || tool === "space" || !this.pointer || this.drag) { this.ghost?.object.setVisible(false); return; }
     const snap = (value: number): number => grid ? Math.round(value / grid) * grid : value;
     const part = newPart(tool, "ghost", snap(this.pointer.x), Math.max(10, snap(this.pointer.altitude)));
     const key = JSON.stringify({ ...part, x: 0 });
@@ -269,6 +300,19 @@ export class CreatorScene extends Phaser.Scene {
     const hovered = this.pointer && !this.drag && creator.tool === "select" ? this.partUnder(this.pointer) : undefined;
     if (hovered && !creator.selection.has(hovered.id)) outline(hovered, HOVER_COLOR, 1);
     for (const part of creator.selectedParts) outline(part, SELECTED_COLOR, 2.5);
+    if (this.drag?.type === "box") {
+      const { left, right, top, bottom } = boxBetween(this.drag.from, this.drag.to);
+      g.fillStyle(SELECTED_COLOR, 0.12).fillRect(left, GROUND_Y - top, right - left, top - bottom);
+      g.lineStyle(1 / zoom, SELECTED_COLOR, 1).strokeRect(left, GROUND_Y - top, right - left, top - bottom);
+    }
+    if (creator.tool === "space") {
+      const line = (at: number, alpha: number): void => { g.lineStyle(3 / zoom, SPACE_COLOR, alpha).lineBetween(at, GROUND_Y - 280, at, GROUND_Y + 60); };
+      if (this.pointer) line(this.pointer.x, 0.4);
+      if (creator.spaceX !== null) {
+        line(creator.spaceX, 1);
+        g.fillStyle(SPACE_COLOR, 0.16).fillRect(creator.spaceX, GROUND_Y - 280, creator.spaceAmount, 340);
+      }
+    }
     if (creator.arcX !== null) this.drawArc(creator.arcX, 1);
     if (!this.pointer || this.pointer.x < 0) return;
     if (creator.tool === "jump") this.drawArc(this.pointer.x, 0.55);

@@ -4,9 +4,9 @@ import type { Difficulty } from "../game/Difficulty";
 import { MAX_ROBBERS } from "../game/RobberBattle";
 import { THEMES } from "../game/Themes";
 import { VIEWPORT } from "../game/Viewport";
-import type { Creator, Tool } from "./Creator";
+import { countParts, type Creator, type Tool } from "./Creator";
 import { h } from "./dom";
-import { withFinish, withSettings } from "./edits";
+import { partsInside, span, withFinish, withSettings } from "./edits";
 import { MAX_ALTITUDE, PALETTE, PART_NAMES, finishX, hasAltitude, hasUnits, isVehicle, partBox, type PartKind } from "./parts";
 import "./creator.css";
 
@@ -111,6 +111,7 @@ export class CreatorPanel {
     }, icon ? h("img", { src: ART[`../../assets/art/${icon}.png`], alt: "", draggable: false }) : undefined, label);
     this.palette.replaceChildren(
       tool("select", "Select and move (V)"),
+      tool("space", "Add or remove space"),
       h("h3", {}, "Test"),
       tool("play", "Play From Here (P)"),
       tool("jump", "Jump arc (J)"),
@@ -124,7 +125,7 @@ export class CreatorPanel {
 
   private renderInspector(): void {
     const { selectedParts: parts, tool } = this.creator;
-    this.inspector.replaceChildren(...(tool === "play" || tool === "jump" ? this.testSettings(tool) : parts.length === 1 ? this.partSettings(parts[0]) : this.levelSettings()));
+    this.inspector.replaceChildren(...(tool === "space" ? this.spaceSettings() : tool === "play" || tool === "jump" ? this.testSettings(tool) : parts.length > 1 ? this.groupSettings(parts) : parts.length === 1 ? this.partSettings(parts[0]) : this.levelSettings()));
   }
 
   private number(label: string, name: string, value: number, min: number, max: number | undefined, change: (value: number) => void): HTMLElement {
@@ -162,8 +163,41 @@ export class CreatorPanel {
     if (isVehicle(part)) rows.push(h("p", {}, "Shown where it will be when Supa Dude reaches it."));
     const before = part.kind === "robberBattle" ? 200 : 350;
     rows.push(this.button(part.kind === "robberBattle" ? "Play this fight" : "Play from just before", () => this.actions.playFrom(part.x - before)));
+    rows.push(this.button("Duplicate", () => creator.duplicateSelected(), { title: "Cmd/Ctrl+D" }));
     rows.push(this.button("Delete", () => creator.deleteSelected(), { className: "danger", title: "Delete or Backspace" }));
     return rows;
+  }
+
+  private groupSettings(parts: readonly Part[]): HTMLElement[] {
+    const { creator } = this;
+    const { left, right } = span(parts);
+    return [
+      h("h2", {}, `${parts.length} Parts selected`),
+      h("p", {}, `${this.percent(left)}–${this.percent(right)}% of the Level, ${Math.round(right - left)} px long`),
+      this.button("Duplicate", () => creator.duplicateSelected(), { title: "Cmd/Ctrl+D" }),
+      this.button("Copy", () => creator.copySelected(), { title: "Cmd/Ctrl+C" }),
+      this.button("Delete", () => creator.deleteSelected(), { className: "danger", title: "Delete or Backspace" }),
+      h("p", {}, "Drag any of them to move them all. Paste with Cmd or Ctrl+V at the pointer, here or in another Level."),
+    ];
+  }
+
+  private spaceSettings(): HTMLElement[] {
+    const { creator } = this;
+    const { file, spaceX, spaceAmount } = creator;
+    const title = h("h2", {}, "Add or remove space");
+    if (spaceX === null) return [title, h("p", {}, "Click the street where the space should start.")];
+    const inside = partsInside(file, spaceX, spaceX + spaceAmount).length;
+    const nothing = file.parts.every(({ x }) => x < spaceX) && (file.finishX ?? 0) < spaceX;
+    return [
+      title,
+      this.number("From (px)", "space-x", spaceX, 0, undefined, (x) => creator.set({ spaceX: x })),
+      this.number("Amount (px)", "space-amount", spaceAmount, 10, 10_000, (amount) => creator.set({ spaceAmount: amount })),
+      this.button("Insert space", () => creator.insertSpace(), { disabled: nothing }),
+      this.button("Remove space", () => creator.removeSpace(), { disabled: nothing || inside > 0 }),
+      h("p", {}, nothing ? "There is nothing after this point to move."
+        : inside > 0 ? `Space cannot be removed here: ${countParts(inside)} ${inside === 1 ? "is" : "are"} in the shaded stretch.`
+        : "Everything after the line moves, including fights and a finish line set by hand."),
+    ];
   }
 
   private testSettings(tool: "play" | "jump"): HTMLElement[] {
@@ -195,13 +229,13 @@ export class CreatorPanel {
         else input.value = file.name;
       } })),
       this.choice("Theme", "theme", file.theme, LEVEL_THEMES.map((theme) => [theme, THEMES[theme].label]), (theme) => creator.edit((current) => withSettings(current, { theme }))),
-      h("p", {}, `${file.parts.length} ${file.parts.length === 1 ? "Part" : "Parts"} · ${Math.round(finish / 260)} seconds on Normal`),
+      h("p", {}, `${countParts(file.parts.length)} · ${Math.round(finish / 260)} seconds on Normal`),
       h("h3", {}, "Finish line"),
       h("p", {}, file.finishX === undefined ? "Automatic: 360 px after the last Part. Drag the gate to move it further out." : `Set by hand at ${finish} px.`),
       this.button("Use automatic finish", () => creator.edit((current) => withFinish(current, undefined)), { disabled: file.finishX === undefined }),
       ...this.publishSettings(),
       h("h3", {}, "Getting around"),
-      h("p", {}, "Scroll to move along the street. Hold Cmd or Ctrl while scrolling to zoom. Hold Space and drag to pan. Arrow keys move the selected Part."),
+      h("p", {}, "Scroll to move along the street. Hold Cmd or Ctrl while scrolling to zoom. Hold Space and drag to pan. Drag over empty street or Shift-click to select several Parts. Arrow keys move them."),
     ];
   }
 
