@@ -22,7 +22,7 @@ export class QAPanel {
           <option value="medium">Medium (default)</option><option value="easy">Easy</option>
         </select>
       </label>
-      <p style="color:#cbd5e1;font-size:14px">Easy: hold Jump to repeat and chain bounce attacks. Medium: fresh jump presses, landing recovery, and one stomp per jump.</p>
+      <p style="color:#cbd5e1;font-size:14px">Easy: hold Jump to repeat and chain bounce attacks. Medium: fresh jump presses, landing recovery, one stomp per jump, and faster robbers.</p>
       <div data-sliders></div>
       <p style="color:#cbd5e1;font-size:14px">Set each fight independently, from 1 to 50 robbers.</p>
       <fieldset style="margin:18px 0;padding:12px"><legend>Obstacle types</legend><div data-obstacles style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div></fieldset>

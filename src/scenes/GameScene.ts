@@ -6,7 +6,8 @@ import { InputManager } from "../game/InputManager";
 import { KeyboardAdapter } from "../game/KeyboardAdapter";
 import { type Level } from "../game/Level";
 import { defaultQASettings, qaLevel, qaTuning } from "../game/QASettings";
-import { BattleField } from "../game/BattleField";
+import { BattleField, preloadRobbers } from "../game/BattleField";
+import type { BattleFrame } from "../game/RobberBattle";
 import { QAPanel } from "./QAPanel";
 import { ObstacleField } from "../game/ObstacleField";
 import { preloadTraffic } from "../game/TrafficArt";
@@ -40,6 +41,8 @@ const HERO_RUN_ANIM = "hero-run";
 const HERO_CELL_DISPLAY_HEIGHT = 82;
 /** Stride cell held while airborne (no jump/flight animations exist yet). */
 const HERO_AIR_FRAME = 0;
+/** Closest run frame to standing; held while he is still in a battle, until mc-idle exists. */
+const HERO_STAND_FRAME = 6;
 const BACKGROUND_TEXTURE = "neighborhood-road";
 /** Houses sit in the grass verge, this far above the ground line. */
 const SCENERY_BASE_OFFSET = 29;
@@ -132,6 +135,7 @@ export class GameScene extends Phaser.Scene {
     preloadTraffic(this);
     preloadObjects(this);
     preloadScenery(this);
+    preloadRobbers(this);
   }
 
   create(data: { autoStart?: boolean; practiceBattle?: 0.5 | 0.9 } = {}): void {
@@ -215,6 +219,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const previousBattle = this.frame.battle;
     const upPressed = this.playerInput.consumePress("up");
     this.frame = this.runner.step(delta, {
       moveX: Number(this.playerInput.isHeld("right")) - Number(this.playerInput.isHeld("left")),
@@ -224,7 +229,31 @@ export class GameScene extends Phaser.Scene {
     });
 
     for (const event of this.frame.events) this.handleRunnerEvent(event);
+    if (previousBattle && this.frame.battle) this.showBattleHits(previousBattle, this.frame.battle);
     this.renderFrame(this.frame);
+  }
+
+  /** Makes damage unmistakable in both directions. */
+  private showBattleHits(previous: BattleFrame, current: BattleFrame): void {
+    if (current.health < previous.health) {
+      this.sfx.play("hit");
+      this.fx.shake(140, 0.008);
+      this.fx.burst(current.playerX, this.groundY - current.jumpHeight - PLAYER_SIZE, DEATH_BURST_COLOR,
+        { count: 14, lifespanMs: 360, speedMax: 180 });
+      this.popText(current.playerX, this.groundY - current.jumpHeight - 78, "-1 ♥", "#ef4444");
+    }
+    for (const [index, robber] of current.robbers.entries()) {
+      if (robber.health >= previous.robbers[index].health) continue;
+      this.sfx.play("land");
+      this.fx.burst(robber.x, this.groundY - PLAYER_SIZE, TRACK_EDGE_COLOR, { count: 10, lifespanMs: 300, speedMax: 150 });
+      this.popText(robber.x, this.groundY - 82, robber.health <= 0 ? "KO!" : "POW!", "#facc15");
+    }
+  }
+
+  private popText(x: number, y: number, message: string, color: string): void {
+    const text = this.add.text(x, y, message, { fontFamily: "Arial", fontSize: "20px", fontStyle: "bold",
+      color, stroke: "#172033", strokeThickness: 5 }).setOrigin(0.5).setDepth(DEPTH_HUD - 1);
+    this.tweens.add({ targets: text, y: this.reducedMotion ? y : y - 26, alpha: 0, duration: 650, onComplete: () => text.destroy() });
   }
 
   private handleRunnerEvent(event: RunnerEvent): void {
@@ -398,10 +427,15 @@ export class GameScene extends Phaser.Scene {
   private updateHeroAnimation(frame: RunnerFrame): void {
     const sprite = this.heroSprite;
     if (!sprite) return;
+    // Negative scale mirrors about the torso; setFlipX would mirror about the cell centre and shift him.
+    const scale = Math.abs(sprite.scaleY);
+    sprite.setScale(frame.battle?.playerFacing === -1 ? -scale : scale, scale);
     const grounded = frame.battle ? frame.battle.jumpHeight <= 0 : frame.grounded && frame.flightRemainingMs <= 0;
-    if (!grounded || this.isPaused || this.isComplete) {
+    const standing = !!frame.battle && !frame.battle.playerMoving;
+    if (!grounded || standing || this.isPaused || this.isComplete) {
       if (sprite.anims.isPlaying) sprite.anims.pause();
       if (!grounded) sprite.setFrame(HERO_AIR_FRAME);
+      else if (standing) sprite.setFrame(HERO_STAND_FRAME);
       return;
     }
     if (sprite.anims.currentAnim?.key !== HERO_RUN_ANIM) sprite.play(HERO_RUN_ANIM);

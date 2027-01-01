@@ -15,7 +15,7 @@ No square superhero, no ducking, no front-facing traffic, and no detailed textur
 
 The current game still describes a square rotating icon in older code/domain documentation. These prompts intentionally follow your newer stick-figure art direction. Replacing that rendering is a later integration task.
 
-The robber design is a proposed extension using the same simple stick-figure construction. All other art follows the approved references. No new enemy types are required.
+The robber design is a proposed extension using the same simple stick-figure construction. All other art follows the approved references. The robber boss (money-bag thrower) at the end of `07-robber.md` is an optional new mini-boss proposal.
 
 ## Files
 
@@ -25,10 +25,11 @@ The robber design is a proposed extension using the same simple stick-figure con
 - [04-gameplay-objects.md](04-gameplay-objects.md) — 14 prompts
 - [05-scenery.md](05-scenery.md) — 8 prompts
 - [06-effects.md](06-effects.md) — 14 prompts
-- [07-robber.md](07-robber.md) — 8 prompts
+- [07-robber.md](07-robber.md) — 20 prompts
 - [08-backgrounds.md](08-backgrounds.md) — 3 prompts
 - [09-interface.md](09-interface.md) — 22 prompts
 - [10-package.md](10-package.md) — 1 prompts
 - [11-optional-audio.md](11-optional-audio.md) — 9 prompts
+- [12-mini-boss-upgrade.md](12-mini-boss-upgrade.md) — 3 prompts
 
 `prompts.json` contains the same prompts as structured data. It is a generation plan, not a manifest claiming assets already exist. Reference PNGs are included in the ZIP. Source video duration is not gameplay action duration; use exported frame metadata and select usable tags during later integration.

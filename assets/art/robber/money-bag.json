@@ -1,0 +1,23 @@
+{
+  "label": "money-bag",
+  "image": "money-bag.png",
+  "status": "in game",
+  "width": 586,
+  "height": 710,
+  "view": "side elevation, upright",
+  "opaqueBounds": {
+    "left": 24,
+    "top": 24,
+    "right": 561,
+    "bottom": 685
+  },
+  "anchors": {
+    "centerX": 292.4,
+    "centerY": 388.6,
+    "bottomY": 685,
+    "topY": 24,
+    "note": "center = alpha centroid of opaque pixels; use as rotation/collision centre"
+  },
+  "source": "nano-banana-2 gen a17dbadb (approved-art-style.png reference) on a green chroma plate, Sorceress Corridor Key maxSide 1024, cropped with 24px padding",
+  "note": "Thrown by the robber; the game rotates it in flight."
+}

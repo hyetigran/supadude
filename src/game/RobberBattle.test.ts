@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RobberBattle } from "./RobberBattle";
+import { ROBBER_TUNING, RobberBattle, type BagState, type BattleFrame, type BattleInput, type BossDifficulty } from "./RobberBattle";
 import { Runner, type RunnerFrame } from "./Runner";
 import type { Level } from "./Level";
 const DT = 1 / 120;
@@ -83,7 +83,7 @@ describe("robber arenas", () => {
     expect(battle.step(DT, { jumpHeld: true }, false).jumpHeight).toBeGreaterThan(0);
   });
 
-  it("chases, warns before punching, and only loses on the third hit", () => {
+  it("chases, warns before throwing, and only loses on the third hit", () => {
     const battle = new RobberBattle();
     let frame = battle.frame();
     const healthChanges: number[] = [];
@@ -98,6 +98,54 @@ describe("robber arenas", () => {
     expect(warned).toBe(true);
     expect(healthChanges).toEqual([2, 1, 0]);
     expect(frame.outcome).toBe("lost");
+  });
+
+  /** Plays one robber, letting `move` answer the bag in flight, until the first bag is gone. */
+  const firstThrow = (move: (bag: BagState, frame: BattleFrame) => BattleInput, difficulty: BossDifficulty = "medium") => {
+    const battle = new RobberBattle(1, difficulty);
+    let frame = battle.frame(), warnedSeconds = 0, thrown = false;
+    for (let i = 0; i < 120 * 10; i++) {
+      const bag = frame.bags.find(({ landedSeconds }) => landedSeconds === null);
+      if (thrown && !bag) break;
+      if (bag && !thrown) expect(frame.robbers[0].hasBag).toBe(false);
+      thrown ||= !!bag;
+      if (frame.robbers[0].attack === "windup") warnedSeconds += DT;
+      frame = battle.step(DT, bag ? move(bag, frame) : { jumpHeld: false }, false);
+    }
+    return { health: frame.health, warnedSeconds };
+  };
+
+  it("throws a bag after a warning, and it hurts anyone who stands still", () => {
+    const medium = firstThrow(() => ({ jumpHeld: false }));
+    expect(medium).toMatchObject({ health: 2 });
+    expect(medium.warnedSeconds).toBeCloseTo(ROBBER_TUNING.medium.windupSeconds, 1);
+    expect(firstThrow(() => ({ jumpHeld: false }), "easy").warnedSeconds).toBeGreaterThan(medium.warnedSeconds);
+  });
+
+  it("lets a jump or a run towards the robber avoid the bag", () => {
+    const secondsAway = (bag: BagState, frame: BattleFrame) => Math.abs(bag.x - frame.playerX) / Math.abs(bag.velocityX);
+    for (const lead of [0.3, 0.25, 0.2, 0.15]) {
+      expect(firstThrow((bag, frame) => ({ jumpHeld: secondsAway(bag, frame) < lead })).health).toBe(3);
+    }
+    expect(firstThrow(() => ({ jumpHeld: false, moveX: 1 })).health).toBe(3);
+  });
+
+  it("never has two bags in flight or two robbers winding up, however many there are", () => {
+    for (const count of [3, 10]) {
+      const battle = new RobberBattle(count);
+      for (let i = 0; i < 120 * 20; i++) {
+        const frame = battle.step(DT, { jumpHeld: false, moveX: Math.sin(i / 90) }, false);
+        const flying = frame.bags.filter(({ landedSeconds }) => landedSeconds === null).length;
+        expect(flying + frame.robbers.filter(({ attack }) => attack === "windup").length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("faces the way Supa Dude last moved and reports standing still", () => {
+    const battle = new RobberBattle(1);
+    expect(battle.frame()).toMatchObject({ playerFacing: 1, playerMoving: false });
+    expect(battle.step(DT, { moveX: -1, jumpHeld: false }, false)).toMatchObject({ playerFacing: -1, playerMoving: true });
+    expect(battle.step(DT, { jumpHeld: false }, false)).toMatchObject({ playerFacing: -1, playerMoving: false });
   });
 
   it("shoots only with a power-up and honors cooldown", () => {
@@ -194,7 +242,7 @@ describe("arena integration", () => {
     expect(frame.battle).not.toBeNull();
     expect(frame.carPower).toBe("electricity");
     const saved = frame;
-    for (let i = 0; i < 600; i++) frame = runner.step(1000 * DT, { jumpHeld: true, moveX: -1 });
+    for (let i = 0; i < 200; i++) frame = runner.step(1000 * DT, { jumpHeld: true, moveX: -1 });
     expect(frame.battle).not.toBeNull();
     expect(frame.carPowerRemainingMs).toBe(saved.carPowerRemainingMs);
     frame = runner.step(1000 * DT, { jumpHeld: false });

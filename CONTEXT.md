@@ -10,7 +10,7 @@ The mechanical reference is classic Geometry Dash cube-mode: fixed side camera, 
 The player-controlled stick-figure superhero: oversized white round head, black stick limbs with plain rounded tips (no feet), red cape. Supa Dude auto-runs continuously using the `mc-run` sprite loop and holds a stride pose while airborne (leaning slightly in flight). The collision box stays a fixed square; the sprite is drawn larger for forgiving play.
 
 **Level**:
-The one finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation.
+A finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation. The game has one Level today; ADR-0012 plans several.
 _Avoid_: Run, stage, endless mode
 
 **Attempt**:
@@ -60,7 +60,7 @@ Active play time for the successful Attempt. Pause time and earlier failed Attem
 Coins collected in the completed Attempt. Higher is better; Completion Time can break ties. Attempt Count is shown as mastery feedback but is not currently part of Score.
 
 **Leaderboard**:
-The planned global ranking of completed Attempts by Score and Completion Time, backed by Supabase. Only Accounts can submit; Guests can always play.
+The planned global ranking of completed Attempts by Score and Completion Time, kept separately for each Level and backed by Supabase. Only Accounts can submit; Guests can always play.
 
 **Account**:
 An optional email/password identity backed by Supabase Auth. It is only required for future Leaderboard submission.
@@ -82,18 +82,51 @@ The QA button opens a paused settings panel from the main menu, active play, or 
 Freezes simulation and offers Resume or Main Menu. Main Menu ends the current Attempt and returns to the difficulty selection screen.
 
 **Robber Battle**:
-Two arena fights trigger at 50% and 90% of the Level. Auto-scroll, Traffic, Hazards, Coins, Flight, and Car Power expiration freeze during combat; course objects are hidden. A/D or Left/Right move along the sidewalk; Space or tap jumps. There is no up/down movement and no separate arena floor. Descending onto a robber deals one damage, knocks the robber back, and bounces Supa Dude. Each jump can stomp once. Jump requires a fresh press, and landing has 350 ms of recovery before another jump; holding Jump never repeats during combat. F/X or Shoot uses an active Car Power to auto-aim at the nearest robber within 260 pixels, with the usual 400 ms cooldown and one queued shot. Each robber has two health and chases Supa Dude, warns for 450 ms, punches, then recovers. There are two robbers at 50% and three at 90% by default; QA can set each fight’s count independently from 1–50 or disable battles.
+Two arena fights trigger at 50% and 90% of the Level. Auto-scroll, Traffic, Hazards, Coins, Flight, and Car Power expiration freeze during combat; course objects are hidden. A/D or Left/Right move along the sidewalk; Space or tap jumps. There is no up/down movement and no separate arena floor. Descending onto a robber deals one damage, knocks the robber back, and bounces Supa Dude. Each jump can stomp once. Jump requires a fresh press, and landing has 350 ms of recovery before another jump; holding Jump never repeats during combat. F/X or Shoot uses an active Car Power to auto-aim at the nearest robber within 260 pixels, with the usual 400 ms cooldown and one queued shot. Each robber has two health and carries a money bag. Robbers approach to throwing distance, warn with a raised bag and a “!” (600 ms on Medium, 750 ms on Easy), throw the bag at where Supa Dude is standing, then recover and pull out another. Jump the bag or run under it. Only one bag is in play at a time, and robbers back away when Supa Dude gets close. Supa Dude faces the way he last moved and stands still when not moving. There are two robbers at 50% and three at 90% by default; QA can set each fight’s count independently from 1–50 or disable battles.
 
-Supa Dude begins each fight with three health: two extra hits before the third hit ends the Attempt. A hit grants one second of protection against overlapping punches. Battle health does not grant protection on the course and refills for the next fight. Defeating all robbers shows a brief victory beat, then resumes the exact saved course position and jump state. Losing restarts the whole Attempt and restores both fights. Pause freezes combat too.
+Supa Dude begins each fight with three health: two extra hits before the third hit ends the Attempt. A hit grants one second of protection. Battle health does not grant protection on the course and refills for the next fight. Defeating all robbers shows a brief victory beat, then resumes the exact saved course position and jump state. Losing restarts the whole Attempt and restores both fights. Pause freezes combat too.
 
 **Boss Practice**:
 QA's “Go to 50% fight” and “Go to 90% fight” buttons apply the current form settings, enable battles, and start the chosen fight immediately. Retry returns to that fight with full health. Earlier fights are marked skipped; winning resumes the course at the chosen milestone, initially airborne to clear geometry at the skipped approach. Normal play retains its saved position and jump state when entering and leaving combat.
+
+## Level creation (planned, ADR-0012)
+
+Nothing in this section is built yet.
+
+**Level Creator**:
+The visual tool for making Levels, opened from QA. It exists only when the game runs locally; players never see it.
+_Avoid_: Level editor, map editor, builder
+
+**Part**:
+Anything placed on a Level in the Level Creator: a Hazard, Traffic, Coin, Flight Trampoline, Jump Orb, or Robber Battle. Scenery is not a Part.
+_Avoid_: Object, entity, piece
+
+**Draft**:
+The working version of a Level. Editing always changes the Draft, and players never see it.
+
+**Published Level**:
+The version of a Level that players get. It stays unchanged while its Draft is edited and is replaced only by publishing again.
+_Avoid_: Live level, shipped level
+
+**Qualifying Run**:
+A completed Attempt on a Draft from 0%, battles included, with default QA Settings. Publishing needs one on Normal and one on Hard. Changing a Part or the finish position discards them; changing the name, order, or Theme does not.
+_Avoid_: Verification, proof
+
+**Play From Here**:
+Starting play at a chosen point of a Draft, and returning to that point after a Crash. It never counts as a Qualifying Run.
+_Avoid_: Checkpoint
+
+**Theme**:
+A Level's backdrop: Day, Sunset, or Night. It changes scenery arrangement and colors, never collision.
+
+**Level Select**:
+The menu where a player picks any Published Level. All are open from the start.
 
 ## Mobile display and controls
 
 Mobile and tablet layouts provide a floating horizontal joystick in the left half of the playfield during Robber Battles only and a Power button in the bottom-right. Tap or hold the unobstructed playfield to Jump or control Flight. Touching the left playfield during a battle anchors the joystick at that finger position; drag horizontally to move and release to return it to its visible bottom-left resting position. The resting joystick is visible throughout active battles to make the control discoverable. The initial touch is neutral. The right playfield remains available for Jump. The movement touch zone disappears entirely on the auto-running course. Touch controls appear at viewport widths up to 1366 CSS pixels, including desktop browser tablet previews with a mouse. Wider desktop layouts use keyboard controls. To test locally, use a tablet-sized viewport, open QA and choose “Go to 50% fight”, then press and drag the left playfield to reposition and use the floating joystick. Power enables only while a Car Power is active and fires once per press. Controls do not trigger Jump and support simultaneous movement, screen taps, and shooting. Cancelled touches and focus loss release input. The complete 800×450 logical playfield fits the available screen without cropping or changing physics. Canvas rendering uses device pixel density up to 2×; overlay controls use CSS pixels and follow the fitted canvas on resize, with safe-area padding and dynamic viewport height for mobile browser chrome.
 
 **Boss Difficulty**:
-QA defaults to Medium, retaining fresh jump presses, 350 ms landing recovery, one stomp per jump, and robber knockback. Easy restores held-jump repetition, immediate jumping after landing, chained bounce stomps, and no stomp knockback. Both difficulties retain sidewalk-only horizontal movement, three player health, and two health per robber. The selection applies to both normal encounters and QA practice shortcuts, persists on retry, and resets to Medium with Reset Defaults.
+QA defaults to Medium, retaining fresh jump presses, 350 ms landing recovery, one stomp per jump, and robber knockback. Medium robbers are also more aggressive: 100 px/s chase, 600 ms throw warning, 750 ms recovery after a throw and 600 ms stun after a stomp, against 85 px/s, 750, 900 and 700 ms on Easy (`ROBBER_TUNING`). Easy restores held-jump repetition, immediate jumping after landing, chained bounce stomps, and no stomp knockback. Both difficulties retain sidewalk-only horizontal movement, three player health, and two health per robber. The selection applies to both normal encounters and QA practice shortcuts, persists on retry, and resets to Medium with Reset Defaults.
 
 Defaults are two robbers at 50% and three at 90%. QA provides separate 1–50 count controls for each fight; neither changes the other. Practice shortcuts use the corresponding count, and Reset Defaults restores two and three.
