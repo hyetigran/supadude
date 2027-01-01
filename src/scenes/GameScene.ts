@@ -196,6 +196,11 @@ export class GameScene extends Phaser.Scene {
       this.input.off("pointerupoutside", this.handlePointerUp);
     });
 
+    if (import.meta.env.DEV && !data.screen) {
+      // Only the first start after a page load has no screen; return to the Level Creator if it was open.
+      const levelId = sessionStorage.getItem("supadude.creator.open");
+      if (levelId) { this.openCreator(levelId); return; }
+    }
     if (data.screen === "play") this.beginPlay(this.difficulty, data.practiceBattle);
     else if (data.screen === "difficulty") this.showDifficultyMenu();
     else this.showMainMenu();
@@ -549,7 +554,11 @@ export class GameScene extends Phaser.Scene {
         if (wasPaused) this.handlePause();
       }
     // Production builds drop this branch and the whole Level Creator with it.
-    }, import.meta.env.DEV ? () => { void import("../creator/openCreator").then(({ openCreator }) => openCreator(this.game, this.published.id)); } : undefined);
+    }, import.meta.env.DEV ? () => this.openCreator(this.published.id) : undefined);
+  }
+
+  private openCreator(levelId: string): void {
+    if (import.meta.env.DEV) void import("../creator/openCreator").then(({ openCreator }) => openCreator(this.game, levelId));
   }
 
   private completeLevel(): void {

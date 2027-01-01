@@ -3,7 +3,10 @@ import { VIEWPORT } from "../game/Viewport";
 import { CreatorDocument } from "./CreatorDocument";
 import { addParts, changeParts, moveParts, nextId, removeParts, snapTo, withFinish } from "./edits";
 import { finishX, newPart, type PartKind } from "./parts";
-import { writeWork } from "./storage";
+import { ApiError, fetchLevels, saveDraft } from "./api";
+import { ask } from "./dom";
+import { sameFile, savedFile } from "./levels";
+import { clearWork, writeWork } from "./storage";
 
 export type Tool = "select" | PartKind;
 
@@ -25,9 +28,14 @@ export class Creator {
   message = "";
   private readonly listeners = new Set<() => void>();
 
-  constructor(readonly id: string, file: LevelFile) {
+  private saving = false;
+
+  /** `base` is what is saved on disk, and the stamp that proves it has not changed since. */
+  constructor(readonly id: string, file: LevelFile, private base: { file: LevelFile; stamp: string }) {
     this.doc = new CreatorDocument(file);
   }
+
+  get unsaved(): boolean { return !sameFile(this.file, this.base.file); }
 
   get file(): LevelFile { return this.doc.file; }
   get selectedParts(): Part[] { return this.file.parts.filter(({ id }) => this.selection.has(id)); }
@@ -112,6 +120,48 @@ export class Creator {
 
   centerOn(x: number): void { this.setView(x - this.viewWidth / 2); }
 
+  /** Writes the Draft file. Returns whether the Level on disk now matches the one on screen. */
+  async save(): Promise<boolean> {
+    if (this.saving) return false;
+    if (!this.unsaved) { this.set({ message: "Already saved" }); return true; }
+    this.saving = true;
+    const { file } = this;
+    try {
+      const level = await saveDraft(this.id, file, this.base.stamp);
+      this.base = { file: savedFile(level)!, stamp: level.stamp };
+      if (this.unsaved) this.keep(); else clearWork(this.id);
+      this.message = "Saved";
+      return !this.unsaved;
+    } catch (error) {
+      this.message = `Not saved: ${(error as Error).message}`;
+      if (error instanceof ApiError && error.status === 409) await this.resolveConflict();
+      return false;
+    } finally {
+      this.saving = false;
+      this.notify();
+    }
+  }
+
+  private async resolveConflict(): Promise<void> {
+    const level = (await fetchLevels()).find(({ id }) => id === this.id);
+    const saved = level && savedFile(level);
+    const answer = await ask({
+      title: `${this.file.name} changed on disk`,
+      message: saved ? "The saved file is newer than the one you opened. Nothing has been overwritten." : "The saved file is gone. Save again to write it back.",
+      choices: [{ id: "mine", label: "Keep my version", className: "primary" }, ...(saved ? [{ id: "saved", label: "Use the saved file", className: "danger" }] : [])],
+    });
+    if (!answer) return;
+    this.base = { file: saved ?? this.base.file, stamp: level?.stamp ?? "new" };
+    if (answer.choice === "saved" && saved) {
+      this.edit(() => saved, new Set());
+      clearWork(this.id);
+      this.message = "Loaded the saved file. Undo brings your version back.";
+    } else {
+      this.keep();
+      this.message = "Your version is kept. Save again to replace the file.";
+    }
+  }
+
   private afterHistory(): void {
     const ids = new Set(this.file.parts.map(({ id }) => id));
     this.selection = new Set([...this.selection].filter((id) => ids.has(id)));
@@ -120,7 +170,7 @@ export class Creator {
   }
 
   private keep(): void {
-    this.message = writeWork(this.id, { file: this.file }) ? "" : "This browser is out of storage, so your work is not being kept.";
+    this.message = writeWork(this.id, { file: this.file, baseStamp: this.base.stamp }) ? "" : "This browser is out of storage, so your work is not being kept.";
   }
 
   private notify(): void { for (const listener of [...this.listeners]) listener(); }

@@ -3,7 +3,7 @@ body.creating { padding: 52px 232px 76px 176px; }
 .creator > * { position: absolute; box-sizing: border-box; pointer-events: auto; background: #172033; }
 .creator-bar { left: 0; right: 0; top: 0; height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid #334155; overflow-x: auto; white-space: nowrap; }
 .creator-bar strong { font-size: 15px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.creator-gap { flex: 1; }
+.creator-gap { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
 .creator-palette { left: 0; top: 52px; bottom: 76px; width: 176px; padding: 8px 10px; overflow-y: auto; }
 .creator-inspector { right: 0; top: 52px; bottom: 76px; width: 232px; padding: 12px; overflow-y: auto; }
 .creator-palette h3, .creator-inspector h3 { margin: 10px 0 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
@@ -26,3 +26,15 @@ body.creating { padding: 52px 232px 76px 176px; }
 .creator-inspector button { width: 100%; margin-top: 6px; }
 .creator .primary, .creator-dialog .primary { background: #256b78; border-color: #6cbac7; }
 .creator .danger, .creator-dialog .danger { background: #7f1d1d; border-color: #f87171; }
+.creator-dialog { box-sizing: border-box; color-scheme: dark; width: min(440px, 94vw); max-height: 88vh; overflow: auto; padding: 20px; border: 1px solid #47617a; border-radius: 10px; background: #172033; color: #f8fafc; font: 15px Arial, sans-serif; }
+.creator-dialog::backdrop { background: #020617a6; }
+.creator-dialog h2 { margin: 0 0 12px; font-size: 20px; overflow-wrap: anywhere; }
+.creator-dialog p { margin: 0 0 12px; line-height: 1.45; color: #cbd5e1; }
+.creator-dialog input { box-sizing: border-box; width: 100%; padding: 9px; border: 1px solid #47617a; border-radius: 5px; background: #0f172a; color: #f8fafc; font: inherit; }
+.creator-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.creator-levels { width: min(820px, 94vw); }
+.creator-row { display: flex; align-items: center; gap: 6px; padding: 9px 0; border-top: 1px solid #334155; }
+.creator-row > div { flex: 1; min-width: 120px; }
+.creator-row strong, .creator-row small { display: block; overflow-wrap: anywhere; }
+.creator-row small { margin-top: 3px; color: #94a3b8; }
+.creator-problem { white-space: pre-wrap; color: #fca5a5; }

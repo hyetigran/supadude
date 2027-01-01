@@ -149,6 +149,7 @@ export class CreatorScene extends Phaser.Scene {
 
     if (command && event.code === "KeyZ") return act(() => event.shiftKey ? creator.redo() : creator.undo());
     if (command && event.code === "KeyY") return act(() => creator.redo());
+    if (command && event.code === "KeyS") return act(() => void creator.save());
     if (command) return;
     switch (event.code) {
       // A focused button still gets its own Space press.

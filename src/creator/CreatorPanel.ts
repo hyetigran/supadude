@@ -4,7 +4,7 @@ import { MAX_ROBBERS } from "../game/RobberBattle";
 import { VIEWPORT } from "../game/Viewport";
 import type { Creator, Tool } from "./Creator";
 import { h } from "./dom";
-import { withFinish } from "./edits";
+import { withFinish, withSettings } from "./edits";
 import { MAX_ALTITUDE, PALETTE, PART_NAMES, finishX, hasAltitude, hasUnits, isVehicle, partBox, type PartKind } from "./parts";
 import "./creator.css";
 
@@ -33,7 +33,7 @@ export class CreatorPanel {
   private readonly resize: ResizeObserver;
   private readonly stop: () => void;
 
-  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void }) {
+  constructor(private readonly game: Phaser.Game, private readonly creator: Creator, private readonly actions: { exit: () => void; showLevels: () => void }) {
     document.body.classList.add("creating");
     document.body.append(this.root);
     const host = document.getElementById("game")!;
@@ -88,14 +88,16 @@ export class CreatorPanel {
   private renderBar(): void {
     const { creator } = this;
     this.bar.replaceChildren(
+      this.button("Levels", () => this.actions.showLevels()),
       h("strong", { title: creator.file.name }, creator.file.name),
-      h("span", { className: "creator-gap", "aria-live": "polite" }, creator.message),
+      h("span", { className: "creator-gap", "aria-live": "polite", title: creator.message }, creator.message || (creator.unsaved ? "Unsaved changes, kept in this browser" : "Saved")),
       this.button("Undo", () => creator.undo(), { disabled: !creator.doc.canUndo, title: "Cmd/Ctrl+Z" }),
       this.button("Redo", () => creator.redo(), { disabled: !creator.doc.canRedo, title: "Shift+Cmd/Ctrl+Z" }),
       this.button("Snap", () => creator.set({ snap: !creator.snap }), { "aria-pressed": creator.snap, title: "Snap to a 10 px grid (G). Hold Alt while dragging to switch it for that drag." }),
       this.button("−", () => creator.zoomAt(0.8), { "aria-label": "Zoom out", title: "Zoom out (-)" }),
       h("span", {}, `${Math.round(creator.view.zoom * 100)}%`),
       this.button("+", () => creator.zoomAt(1.25), { "aria-label": "Zoom in", title: "Zoom in (=)" }),
+      this.button("Save", () => void creator.save(), { className: "primary", disabled: !creator.unsaved, title: "Write the Draft file (Cmd/Ctrl+S)" }),
       this.button("Exit", () => this.actions.exit()),
     );
   }
@@ -159,8 +161,14 @@ export class CreatorPanel {
     const { file } = creator;
     const finish = finishX(file);
     return [
-      h("h2", {}, file.name),
-      h("p", {}, `${file.parts.length} Parts · ${Math.round(finish / 260)} seconds on Normal`),
+      h("h2", {}, "Level settings"),
+      h("label", {}, "Name", h("input", { name: "level-name", value: file.name, maxLength: 60, onchange: (event) => {
+        const input = event.target as HTMLInputElement;
+        const name = input.value.trim();
+        if (name) creator.edit((current) => withSettings(current, { name }));
+        else input.value = file.name;
+      } })),
+      h("p", {}, `${file.parts.length} ${file.parts.length === 1 ? "Part" : "Parts"} · ${Math.round(finish / 260)} seconds on Normal`),
       h("h3", {}, "Finish line"),
       h("p", {}, file.finishX === undefined ? "Automatic: 360 px after the last Part. Drag the gate to move it further out." : `Set by hand at ${finish} px.`),
       this.button("Use automatic finish", () => creator.edit((current) => withFinish(current, undefined)), { disabled: file.finishX === undefined }),
