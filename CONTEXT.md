@@ -10,7 +10,7 @@ The mechanical reference is classic Geometry Dash cube-mode: fixed side camera, 
 The player-controlled stick-figure superhero: oversized white round head, black stick limbs with plain rounded tips (no feet), red cape. Supa Dude auto-runs continuously using the `mc-run` sprite loop and holds a stride pose while airborne (leaning slightly in flight). The collision box stays a fixed square; the sprite is drawn larger for forgiving play.
 
 **Level**:
-The one finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation.
+A finite, hand-authored course from 0% to 100%. Its course definitions are fixed; Traffic moves deterministically toward Supa Dude as it approaches. There is no runtime random generation. The game has one Level today; ADR-0012 plans several.
 _Avoid_: Run, stage, endless mode
 
 **Attempt**:
@@ -60,7 +60,7 @@ Active play time for the successful Attempt. Pause time and earlier failed Attem
 Coins collected in the completed Attempt. Higher is better; Completion Time can break ties. Attempt Count is shown as mastery feedback but is not currently part of Score.
 
 **Leaderboard**:
-The planned global ranking of completed Attempts by Score and Completion Time, backed by Supabase. Only Accounts can submit; Guests can always play.
+The planned global ranking of completed Attempts by Score and Completion Time, kept separately for each Level and backed by Supabase. Only Accounts can submit; Guests can always play.
 
 **Account**:
 An optional email/password identity backed by Supabase Auth. It is only required for future Leaderboard submission.
@@ -88,6 +88,39 @@ Supa Dude begins each fight with three health: two extra hits before the third h
 
 **Boss Practice**:
 QA's “Go to 50% fight” and “Go to 90% fight” buttons apply the current form settings, enable battles, and start the chosen fight immediately. Retry returns to that fight with full health. Earlier fights are marked skipped; winning resumes the course at the chosen milestone, initially airborne to clear geometry at the skipped approach. Normal play retains its saved position and jump state when entering and leaving combat.
+
+## Level creation (planned, ADR-0012)
+
+Nothing in this section is built yet.
+
+**Level Creator**:
+The visual tool for making Levels, opened from QA. It exists only when the game runs locally; players never see it.
+_Avoid_: Level editor, map editor, builder
+
+**Part**:
+Anything placed on a Level in the Level Creator: a Hazard, Traffic, Coin, Flight Trampoline, Jump Orb, or Robber Battle. Scenery is not a Part.
+_Avoid_: Object, entity, piece
+
+**Draft**:
+The working version of a Level. Editing always changes the Draft, and players never see it.
+
+**Published Level**:
+The version of a Level that players get. It stays unchanged while its Draft is edited and is replaced only by publishing again.
+_Avoid_: Live level, shipped level
+
+**Qualifying Run**:
+A completed Attempt on a Draft from 0%, battles included, with default QA Settings. Publishing needs one on Normal and one on Hard. Changing a Part or the finish position discards them; changing the name, order, or Theme does not.
+_Avoid_: Verification, proof
+
+**Play From Here**:
+Starting play at a chosen point of a Draft, and returning to that point after a Crash. It never counts as a Qualifying Run.
+_Avoid_: Checkpoint
+
+**Theme**:
+A Level's backdrop: Day, Sunset, or Night. It changes scenery arrangement and colors, never collision.
+
+**Level Select**:
+The menu where a player picks any Published Level. All are open from the start.
 
 ## Mobile display and controls
 
