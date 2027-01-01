@@ -14,5 +14,8 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  // Runner steps at a fixed rate and caps long frames itself. Phaser's 10-frame delta average would
+  // replay one slow frame as ten fast ones, which looks like rubber-banding.
+  fps: { smoothStep: false },
   scene: [GameScene],
 });
