@@ -8,6 +8,7 @@ import { ApiError, fetchLevels, publishLevel, saveDraft } from "./api";
 import { ask } from "./dom";
 import { sameFile, savedFile } from "./levels";
 import { gameplayFingerprint, missingRuns, runsIn, withRuns, type QualifyingRun } from "./qualifying";
+import { findWarnings, type Warning } from "./warnings";
 import { clearWork, readClipboard, writeClipboard, writeWork } from "./storage";
 
 export type Tool = "select" | "play" | "jump" | "space" | PartKind;
@@ -66,6 +67,20 @@ export class Creator {
   get unsaved(): boolean { return !sameFile(this.draft, this.base.file); }
 
   get file(): LevelFile { return this.doc.file; }
+  private checked?: { file: LevelFile; warnings: readonly Warning[] };
+  get warnings(): readonly Warning[] {
+    if (this.checked?.file !== this.file) this.checked = { file: this.file, warnings: findWarnings(this.file) };
+    return this.checked.warnings;
+  }
+
+  /** Selects a Part and brings it into view. */
+  reveal(id: string): void {
+    const part = this.file.parts.find((entry) => entry.id === id);
+    if (!part) return;
+    this.set({ selection: new Set([id]), tool: "select" });
+    this.centerOn(part.x);
+  }
+
   get selectedParts(): Part[] { return this.file.parts.filter(({ id }) => this.selection.has(id)); }
   get grid(): number { return this.snap ? GRID : 0; }
   get viewWidth(): number { return VIEWPORT.width / this.view.zoom; }

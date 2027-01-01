@@ -15,6 +15,7 @@ const GROUND_Y = groundYForViewport(VIEWPORT.height);
 /** Screen pixels the pointer moves along an axis before a drag affects it, so a click never nudges a Part. */
 const DRAG_THRESHOLD = 4;
 const SELECTED_COLOR = 0x2563eb;
+const WARNING_COLOR = 0xd97706;
 const HOVER_COLOR = 0x0f172a;
 const FINISH_HALF_WIDTH = 50;
 const ARC_COLORS: Record<ArcEnd, number> = { landed: 0x15803d, crashed: 0xdc2626, flying: 0x0284c7, other: 0x15803d };
@@ -299,6 +300,8 @@ export class CreatorScene extends Phaser.Scene {
     };
     const hovered = this.pointer && !this.drag && creator.tool === "select" ? this.partUnder(this.pointer) : undefined;
     if (hovered && !creator.selection.has(hovered.id)) outline(hovered, HOVER_COLOR, 1);
+    const warned = new Set(creator.warnings.flatMap(({ partIds }) => partIds));
+    for (const part of creator.file.parts) if (warned.has(part.id)) outline(part, WARNING_COLOR, 1.5);
     for (const part of creator.selectedParts) outline(part, SELECTED_COLOR, 2.5);
     if (this.drag?.type === "box") {
       const { left, right, top, bottom } = boxBetween(this.drag.from, this.drag.to);

@@ -40,3 +40,6 @@ body.creating { padding: 52px 232px 76px 176px; }
 .creator-problem { white-space: pre-wrap; color: #fca5a5; }
 .creator-toggle { display: flex; gap: 4px; }
 .creator-toggle button { flex: 1; justify-content: center; }
+.creator button.warning { border-color: #d97706; background: #45290f; color: #fde68a; white-space: normal; }
+.creator-inspector button.warning { text-align: left; font-size: 13px; }
+.creator-inspector p.creator-warning { color: #fde68a; }

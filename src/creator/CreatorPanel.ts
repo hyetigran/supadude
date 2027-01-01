@@ -83,8 +83,8 @@ export class CreatorPanel {
     if (name) this.root.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
   }
 
-  private button(label: string, onclick: () => void, props: Record<string, unknown> = {}): HTMLButtonElement {
-    return h("button", { type: "button", onclick, name: `button-${label}`, ...props }, label);
+  private button(label: string, onclick: () => void, props: Record<string, unknown> = {}, text = label): HTMLButtonElement {
+    return h("button", { type: "button", onclick, name: `button-${label}`, ...props }, text);
   }
 
   private renderBar(): void {
@@ -93,6 +93,8 @@ export class CreatorPanel {
       this.button("Levels", () => this.actions.showLevels()),
       h("strong", { title: creator.file.name }, creator.file.name),
       h("span", { className: "creator-gap", "aria-live": "polite", title: creator.message }, creator.message || (creator.unsaved ? "Unsaved changes, kept in this browser" : "Saved")),
+      ...(creator.warnings.length > 0 ? [this.button("Warnings", () => creator.set({ selection: new Set(), tool: "select" }),
+        { className: "warning", title: "Show the warnings" }, `⚠ ${creator.warnings.length}`)] : []),
       this.button("Undo", () => creator.undo(), { disabled: !creator.doc.canUndo, title: "Cmd/Ctrl+Z" }),
       this.button("Redo", () => creator.redo(), { disabled: !creator.doc.canRedo, title: "Shift+Cmd/Ctrl+Z" }),
       this.button("Snap", () => creator.set({ snap: !creator.snap }), { "aria-pressed": creator.snap, title: "Snap to a 10 px grid (G). Hold Alt while dragging to switch it for that drag." }),
@@ -151,6 +153,7 @@ export class CreatorPanel {
     const rows: HTMLElement[] = [
       h("h2", {}, PART_NAMES[part.kind]),
       h("p", {}, `${this.percent(part.x)}% of the Level`),
+      ...creator.warnings.filter(({ partIds }) => partIds.includes(part.id)).map(({ message }) => h("p", { className: "creator-warning" }, `⚠ ${message}`)),
       this.number("Position (px)", "x", part.x, 0, undefined, (x) => change({ x })),
     ];
     if (hasUnits(part)) rows.push(this.choice("Width", "units", part.units, UNITS.map((units) => [units, `${units} ${units === 1 ? "unit" : "units"} (${units * 30} px)`]), (units) => change({ units })));
@@ -230,6 +233,10 @@ export class CreatorPanel {
       } })),
       this.choice("Theme", "theme", file.theme, LEVEL_THEMES.map((theme) => [theme, THEMES[theme].label]), (theme) => creator.edit((current) => withSettings(current, { theme }))),
       h("p", {}, `${countParts(file.parts.length)} · ${Math.round(finish / 260)} seconds on Normal`),
+      ...(creator.warnings.length === 0 ? [] : [
+        h("h3", {}, `Warnings (${creator.warnings.length})`),
+        ...creator.warnings.map(({ message, partIds }, index) => this.button(`warning-${index}`, () => creator.reveal(partIds[0]), { className: "warning" }, `⚠ ${message}`)),
+      ]),
       h("h3", {}, "Finish line"),
       h("p", {}, file.finishX === undefined ? "Automatic: 360 px after the last Part. Drag the gate to move it further out." : `Set by hand at ${finish} px.`),
       this.button("Use automatic finish", () => creator.edit((current) => withFinish(current, undefined)), { disabled: file.finishX === undefined }),
